@@ -1,0 +1,4 @@
+{"instruction": "用一句话解释什么是 BERT", "output": "BERT 是基于双向 Transformer Encoder 的预训练语言表示模型。"}
+{"instruction": "什么是 attention mask", "output": "attention mask 用来告诉模型哪些位置是有效输入，哪些位置需要在注意力计算中忽略。"}
+{"instruction": "什么是 LoRA", "output": "LoRA 通过学习低秩增量矩阵来减少微调时需要更新的参数数量。"}
+{"instruction": "什么是 RAG", "output": "RAG 在生成答案前先检索相关外部知识，并把检索结果作为生成模型的上下文。"}
