@@ -1,3 +1,5 @@
+from transformers import AutoTokenizer, AutoModel
+import torch
 """Lesson 15 — Hugging Face 从零实战。
 
 目标：
@@ -10,20 +12,44 @@
 这一版只提供学习骨架，核心代码在课程中亲自补全。
 """
 
-
 def main():
     text = "我正在学习自然语言处理"
 
-    # TODO 1: 导入并创建 AutoTokenizer
-    # TODO 2: 查看 tokenizer 产生的 tokens
-    # TODO 3: 得到 input_ids 与 attention_mask
-    # TODO 4: 导入并创建 AutoModel
-    # TODO 5: 完成一次 forward
-    # TODO 6: 打印 last_hidden_state.shape
+    model_name = "google-bert/bert-base-chinese"
+    
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    
+    # 观察基础分词
+    tokens = tokenizer.tokenize(text)
+    print("tokens:", tokens)
 
-    print("Lesson 15 skeleton ready.")
-    print("Text:", text)
+    # 构造真正模型输入
+    inputs = tokenizer(text, return_tensors='pt')
+    
+    print("input:", inputs)
+    print("input keys:", inputs.keys())
+    print("input_ids:", inputs["input_ids"])
+    print("attention_mask:", inputs["attention_mask"])
 
+    # 把ID再转成token 观察特殊token
+    input_tokens = tokenizer.convert_ids_to_tokens(
+        inputs["input_ids"][0]
+    )
+
+    print("Model input tokens:", input_tokens)
+
+    # 加载bert
+    model = AutoModel.from_pretrained(model_name)
+    model.eval()
+
+    # Forward
+    with torch.no_grad():
+        outputs = model(**inputs)
+    
+    print(
+        "Last hidden state shapes:",
+        outputs.last_hidden_state.shape
+    )
 
 if __name__ == "__main__":
     main()
