@@ -1,15 +1,22 @@
 # NLP-Learning
 
-这是一个从基础理论走向真实 NLP / LLM 工程实践的长期学习仓库。
+这是一个从 NLP / LLM 理论走向真实工程实践的长期学习仓库。
 
-学习原则：
-- 先理解，再调用；先自己写，再让 AI Review。
-- 代码必须能解释，不追求“看起来很复杂”。
-- 每个阶段都保留最小可运行示例、实验记录和复盘。
+当前学习方式已经切换为：**Project-Driven + Source-Driven（项目驱动 + 源码驱动）**。
 
-当前阶段：**Lesson 15 — Hugging Face 从零实战**。
+## 学习原则
 
-当前目标：把已经掌握的 Tokenization、Embedding、Attention Mask、BERT 等概念，第一次与真实代码中的 `input_ids`、`attention_mask`、`last_hidden_state` 对应起来。
+- 先跑通完整链路，再沿调用链拆黑盒。
+- 真实官方实现优先于教程玩具代码。
+- 学习代码由本人亲自实现；仓库中的 TODO 才是主要训练区。
+- ChatGPT 负责搭骨架、指出源码入口、Code Review、Debug 和补理论。
+- “代码存在于仓库”不等于“已经掌握”。每个阶段都必须能独立解释数据流和关键 Tensor shape。
+
+## 当前状态
+
+- `01_huggingface_basics/`：Hugging Face / BERT warm-up，已完成第一次真实 forward。
+- **当前主线：`02_bert_text_classification/`**。
+- 后续项目已经提前搭好骨架，但不要并行开工。
 
 ## Repository Structure
 
@@ -17,10 +24,14 @@
 NLP-Learning/
 ├── README.md
 ├── PROGRESS.md
+├── PROJECT_ROADMAP.md
 ├── requirements.txt
-├── .gitignore
-└── 01_huggingface_basics/
-    └── first_bert.py
+├── 01_huggingface_basics/
+│   └── first_bert.py
+├── 02_bert_text_classification/
+├── 03_semantic_search_rag/
+├── 04_lora_peft_finetuning/
+└── 05_llm_rag_capstone/
 ```
 
-后续目录会随着学习进度逐步增加，不提前堆复杂工程。
+先读 `PROJECT_ROADMAP.md`，然后只进入当前激活项目的 `README.md`。
