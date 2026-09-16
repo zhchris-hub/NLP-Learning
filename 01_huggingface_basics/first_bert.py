@@ -1,5 +1,3 @@
-from transformers import AutoTokenizer, AutoModel
-import torch
 """Lesson 15 — Hugging Face 从零实战。
 
 目标：
@@ -11,6 +9,8 @@ import torch
 
 这一版只提供学习骨架，核心代码在课程中亲自补全。
 """
+from transformers import AutoTokenizer, AutoModel
+import torch
 
 def main():
     text = "我正在学习自然语言处理"
