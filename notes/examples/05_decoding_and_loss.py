@@ -12,11 +12,13 @@ def nucleus_distribution(probabilities: torch.Tensor, p: float) -> torch.Tensor:
     """对一维已归一化概率，保留首次累计达到 p 的最小降序前缀。"""
     if probabilities.ndim != 1 or probabilities.numel() == 0:
         raise ValueError('probabilities 必须是非空一维张量')
+    if not probabilities.is_floating_point():
+        raise ValueError('probabilities 必须使用浮点 dtype')
     if not 0 < p <= 1:
         raise ValueError('p 必须位于 (0,1]')
     if not torch.isfinite(probabilities).all() or (probabilities < 0).any():
         raise ValueError('概率应为有限非负值')
-    if not torch.isclose(probabilities.sum(), torch.tensor(1., device=probabilities.device)):
+    if not torch.isclose(probabilities.sum(), probabilities.new_tensor(1.0)):
         raise ValueError('输入概率必须归一化')
     sorted_probs, indices = probabilities.sort(descending=True)
     cumulative = sorted_probs.cumsum(dim=0)
@@ -40,6 +42,8 @@ def main() -> None:
     filtered = nucleus_distribution(original, p=0.8)
     assert int((filtered > 0).sum()) == 3  # 0.75 不够，需要跨阈值的第三项。
     assert torch.allclose(filtered, torch.tensor([0.5, 1/3, 1/6, 0.]))
+    assert torch.allclose(nucleus_distribution(original.double(), 0.8),
+                          filtered.double(), atol=1e-7, rtol=1e-7)
     print('top-p=0.8:', filtered.tolist())
     assert int((nucleus_distribution(original, 0.1) > 0).sum()) == 1
     assert int((nucleus_distribution(original, 1.0) > 0).sum()) == 4
