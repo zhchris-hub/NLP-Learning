@@ -25,4 +25,16 @@ class BertClassifier(nn.Module):
 
         最终返回 logits，shape 应为 [B, num_labels]。
         """
-        raise NotImplementedError("TODO 2: implement BertClassifier.forward")
+        outputs = self.bert(
+            input_ids = input_ids,
+            attention_mask = attention_mask,
+            token_type_ids = token_type_ids
+        )
+
+        cls_vector = outputs.last_hidden_state[:,0,:]
+
+        cls_vector = self.dropout(cls_vector)
+
+        logits = self.classifier(cls_vector)
+
+        return logits

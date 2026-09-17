@@ -28,7 +28,17 @@ def main():
     # Milestone 1 完成后：先创建 DataLoader，只取一个 batch，打印 key / type / shape。
     # 不要急着训练。
     # TODO 1B
+    train_dataloader = DataLoader(
+        train_dataset,
+        batch_size = 4,
+        shuffle = True
+    )
 
+    batch = next(iter(train_dataloader))
+
+    print("batch keys: ",batch.keys())
+    for key,value in batch.items():
+        print(key, type(value), value.shape)
     # Milestone 2 完成后再创建模型并测试单个 batch forward。
     # model = BertClassifier(MODEL_NAME, num_labels=2)
 
