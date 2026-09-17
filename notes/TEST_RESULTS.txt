@@ -1,0 +1,64 @@
+Validation run: 2026-09-18
+Environment: Linux; Python 3.13.5; PyTorch 2.10.0+cpu; CPU
+Command: OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python notes/examples/run_all.py
+
+=== 01_parameters_and_embedding.py ===
+forward 后: w= 1.0 loss= 0.5
+backward 后: w= 1.0 grad= -2.0
+step 后: w= 1.2000000476837158
+IDs: torch.Size([2, 4]) 表: torch.Size([4, 3]) lookup: torch.Size([2, 4, 3])
+Linear 输出: torch.Size([2, 2])
+PASS: 参数更新、Embedding lookup、one-hot 等价、Linear 约定
+
+=== 02_attention_and_masks.py ===
+scores:
+ tensor([[0.7071, 0.0000, 0.7071],
+        [0.0000, 0.7071, 0.7071],
+        [0.7071, 0.7071, 1.4142]])
+weights:
+ tensor([[0.4011, 0.1978, 0.4011],
+        [0.1978, 0.4011, 0.4011],
+        [0.2483, 0.2483, 0.5035]])
+output:
+ tensor([[ 2.0000, 20.0000],
+        [ 2.2033, 22.0334],
+        [ 2.2552, 22.5523]])
+causal weights:
+ tensor([[1.0000, 0.0000, 0.0000],
+        [0.3302, 0.6698, 0.0000],
+        [0.2483, 0.2483, 0.5035]])
+causal + PAD allowed:
+ tensor([[1, 0, 0, 0],
+        [1, 1, 0, 0],
+        [1, 1, 1, 0],
+        [1, 1, 1, 0]], dtype=torch.int32)
+拆头: torch.Size([2, 3, 5, 4]) 合并: torch.Size([2, 5, 12])
+PASS: 逐行归一化、加权和、因果/PAD mask、多头轴
+
+=== 03_causal_cache.py ===
+prefix length: 1 max error: 0.0
+prefix length: 2 max error: 2.384185791015625e-07
+prefix length: 3 max error: 2.384185791015625e-07
+prefix length: 4 max error: 3.5762786865234375e-07
+prefix length: 5 max error: 1.7881393432617188e-07
+prefix length: 6 max error: 2.384185791015625e-07
+PASS: 每层缓存、前缀重算/增量一致、旧位置因果不变性
+注意：参数更新、旧 token 或位置变化后，不能无条件沿用缓存。
+
+=== 04_python_and_batch.py ===
+fields: ['input_ids', 'attention_mask', 'labels']
+input_ids torch.Size([2, 3]) torch.int64
+attention_mask torch.Size([2, 3]) torch.int64
+labels torch.Size([2]) torch.int64
+PASS: 可调用对象、参数展开、Dataset、Batch、索引与切片
+
+=== 05_decoding_and_loss.py ===
+temperature: 0.5 probabilities: [0.8668133020401001, 0.11731041967868805, 0.01587623916566372]
+temperature: 1.0 probabilities: [0.6652409434318542, 0.2447284758090973, 0.09003057330846786]
+temperature: 2.0 probabilities: [0.5064803957939148, 0.30719590187072754, 0.18632373213768005]
+top-p=0.8: [0.5, 0.3333333432674408, 0.1666666716337204, 0.0]
+只抽一个 token ID: 1
+两类均匀分布的 CE: 0.6931471824645996
+PASS: 温度不改 argmax、nucleus 边界、单次采样、CE
+
+All 5 offline examples passed.
