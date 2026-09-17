@@ -43,4 +43,23 @@ class TextClassificationDataset(Dataset):
 
         不要直接照抄完整答案。先根据 Lesson 15 自己写。
         """
-        raise NotImplementedError("TODO 1: implement TextClassificationDataset.__getitem__")
+        example = self.examples[index]
+        text = example["text"]
+        label = example["label"]
+        encoding = self.tokenizer(
+            text,
+            truncation = True,
+            padding = "max_length",
+            max_length = self.max_length,
+            return_tensors = "pt"
+        )
+
+        for key,value in encoding.items():
+            encoding[key] = value.squeeze(0)
+
+        encoding["labels"] = torch.tensor(
+            label,
+            dtype = torch.long
+        )
+
+        return encoding
