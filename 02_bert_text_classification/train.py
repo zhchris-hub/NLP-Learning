@@ -43,7 +43,7 @@ def main():
     )
 
     # Milestone 2 完成后再创建模型并测试单个 batch forward。
-    model = BertClassifier(MODEL_NAME, num_labels=2)
+    model = BertClassifier(MODEL_NAME, num_labels=2, pooling="mean", freeze_bert=False)
 
     # model.eval()
 
@@ -66,7 +66,23 @@ def main():
 
     model.to(device)
     criterion = torch.nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(
+
+    trainable_params = sum(
+        p.numel()
+        for p in model.parameters()
+        if p.requires_grad
+    )
+
+    all_params = sum(
+        p.numel()
+        for p in model.parameters()
+    )
+
+    print(
+        f"Trainable params: "
+        f"{trainable_params:,} / {all_params:,}"
+    )
+    optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=2e-5
     )
