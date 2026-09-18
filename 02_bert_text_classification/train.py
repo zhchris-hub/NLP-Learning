@@ -73,7 +73,7 @@ def main():
     for epoch in range(num_epochs):
         model.train()
 
-        total_loss = 0;
+        total_loss = 0
 
         for batch in train_dataloader:
             input_ids = batch["input_ids"].to(device)
