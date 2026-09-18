@@ -7,8 +7,8 @@ from pathlib import Path
 
 import torch
 from torch.utils.data import DataLoader
-from transformers import AutoTokenizer, optimization
-
+from transformers import AutoTokenizer
+from evaluate import evaluate
 from dataset import TextClassificationDataset, load_examples
 from model import BertClassifier
 
@@ -25,6 +25,9 @@ def main():
     train_examples = load_examples(TRAIN_PATH)
     train_dataset = TextClassificationDataset(train_examples, tokenizer, max_length=64)
 
+    valid_examples = load_examples(VALID_PATH)
+    valid_dataset = TextClassificationDataset(valid_examples, tokenizer, max_length=64)
+
     # Milestone 1 完成后：先创建 DataLoader，只取一个 batch，打印 key / type / shape。
     # 不要急着训练。
     # TODO 1B
@@ -33,12 +36,12 @@ def main():
         batch_size = 4,
         shuffle = True
     )
+    valid_dataloader = DataLoader(
+        valid_dataset,
+        batch_size = 4,
+        shuffle = False
+    )
 
-    batch = next(iter(train_dataloader))
-
-    print("batch keys: ",batch.keys())
-    for key,value in batch.items():
-        print(key, type(value), value.shape)
     # Milestone 2 完成后再创建模型并测试单个 batch forward。
     model = BertClassifier(MODEL_NAME, num_labels=2)
 
@@ -73,7 +76,7 @@ def main():
     for epoch in range(num_epochs):
         model.train()
 
-        total_loss = 0
+        total_loss = 0.0
 
         for batch in train_dataloader:
             input_ids = batch["input_ids"].to(device)
@@ -106,6 +109,21 @@ def main():
             f"Loss: {average_loss:.4f}"
         )
 
+        metrics = evaluate(
+            model,
+            valid_dataloader,
+            device
+        )
+
+        print(
+            f"Valid - "
+            f"Accuracy: {metrics['accuracy']:.4f}, "
+            f"Precision: {metrics['precision']:.4f}, "
+            f"Recall: {metrics['recall']:.4f}, "
+            f"F1: {metrics['f1']:.4f}"
+        )
+
+        
     print(f"Loaded {len(train_examples)} training examples.")
 
 
