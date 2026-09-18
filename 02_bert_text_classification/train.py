@@ -7,7 +7,7 @@ from pathlib import Path
 
 import torch
 from torch.utils.data import DataLoader
-from transformers import AutoTokenizer
+from transformers import AutoTokenizer, optimization
 
 from dataset import TextClassificationDataset, load_examples
 from model import BertClassifier
@@ -40,13 +40,74 @@ def main():
     for key,value in batch.items():
         print(key, type(value), value.shape)
     # Milestone 2 完成后再创建模型并测试单个 batch forward。
-    # model = BertClassifier(MODEL_NAME, num_labels=2)
+    model = BertClassifier(MODEL_NAME, num_labels=2)
+
+    # model.eval()
+
+    # with torch.no_grad():
+    #     logits = model(
+    #         input_ids=batch["input_ids"],
+    #         attention_mask=batch["attention_mask"],
+    #         token_type_ids=batch["token_type_ids"]
+    #     )
+
+    # print("logits:", logits)
+    # print("logits shape:", logits.shape)
 
     # Milestone 3：自己补完整 training loop。
     # TODO 3
 
+    device = torch.device(
+        "cuda" if torch.cuda.is_available() else "cpu"
+    )
+
+    model.to(device)
+    criterion = torch.nn.CrossEntropyLoss()
+    optimizer = torch.optim.Adam(
+        model.parameters(),
+        lr=2e-5
+    )
+    
+    num_epochs = 3
+
+    for epoch in range(num_epochs):
+        model.train()
+
+        total_loss = 0;
+
+        for batch in train_dataloader:
+            input_ids = batch["input_ids"].to(device)
+            attention_mask = batch["attention_mask"].to(device)
+            token_type_ids = batch["token_type_ids"].to(device)
+            labels = batch["labels"].to(device)
+
+            optimizer.zero_grad()
+
+            logits = model(
+                input_ids = input_ids,
+                attention_mask = attention_mask,
+                token_type_ids = token_type_ids
+            )
+
+            loss = criterion(
+                logits,
+                labels
+            )
+
+            loss.backward()
+
+            optimizer.step()
+
+            total_loss += loss.item()
+        average_loss = total_loss/len(train_dataloader)
+
+        print(
+            f"Epoch {epoch + 1}/{num_epochs}, "
+            f"Loss: {average_loss:.4f}"
+        )
+
     print(f"Loaded {len(train_examples)} training examples.")
-    print("Current target: finish Dataset TODO first.")
+
 
 
 if __name__ == "__main__":
