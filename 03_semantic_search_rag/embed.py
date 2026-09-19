@@ -19,8 +19,16 @@ def load_documents(path: str | Path) -> list[dict]:
 
 def encode_documents(model, documents):
     """TODO P2-1: texts -> embeddings，理解输出 shape [N, d]。"""
-    raise NotImplementedError
+    texts = []
 
+    for document in documents:
+        texts.append(document["text"]) 
+
+    embeddings = model.encode(
+        texts
+    )
+
+    return embeddings
 
 def main():
     base_dir = Path(__file__).resolve().parent
@@ -28,8 +36,15 @@ def main():
     model = SentenceTransformer(MODEL_NAME)
 
     # 等 Project 02 开始时再实现。
+    embeddings = encode_documents(
+        model,
+        docs
+    )
     print(f"Loaded {len(docs)} documents.")
-    print("TODO P2-1: encode documents")
+
+    print("embeddings type:", type(embeddings))
+    print("embeddings shape:", embeddings.shape)
+    
 
 
 if __name__ == "__main__":
