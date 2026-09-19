@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from sentence_transformers import SentenceTransformer
-
+from retrieve import cosine_search
 
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
@@ -40,11 +40,36 @@ def main():
         model,
         docs
     )
+
     print(f"Loaded {len(docs)} documents.")
 
     print("embeddings type:", type(embeddings))
     print("embeddings shape:", embeddings.shape)
     
+    query = "RAG是怎么检索相关资料的?"
+
+    query_embedding = model.encode(query)
+
+    print("query embedding shape: ", query_embedding.shape)
+
+    top_indices, top_scores = cosine_search(query_embedding, embeddings, 3)
+    
+    print(f"\nQuery: {query}")
+    print("\nTop-3:")
+    
+    for rank, (index, score) in enumerate(
+        zip(top_indices, top_scores),
+        start=1
+    ):
+        document = docs[int(index)]
+
+        print(
+            f"{rank}. "
+            f"score={score:.4f} "
+            f"id={document['id']}"
+        )
+
+        print(f"{document['text']}")
 
 
 if __name__ == "__main__":
