@@ -2,10 +2,9 @@
 from pathlib import Path
 
 from sentence_transformers import SentenceTransformer, CrossEncoder
-from rerank import RERANKER_MODEL_NAME
 from embed import MODEL_NAME, load_documents, encode_documents
 from retrieve import cosine_search
-from rerank import rerank
+from rerank import rerank, RERANKER_MODEL_NAME
 
 def build_context(documents, indices):
     """TODO P2-3: 把 Top-K 文档拼成可供生成模型使用的 context。"""
@@ -42,7 +41,7 @@ def answer_query(query, documents, embeddings, encoder, reranker):
 
 
 def main():
-    model = SentenceTransformer(MODEL_NAME)
+    encoder = SentenceTransformer(MODEL_NAME)
     reranker = CrossEncoder(RERANKER_MODEL_NAME)
     query = "RAG是怎么检索相关资料的?"
 
@@ -54,7 +53,7 @@ def main():
 
     embeddings = encode_documents(model, documents)
 
-    context = answer_query(query, documents, embeddings, model, reranker)
+    context = answer_query(query, documents, embeddings, encoder, reranker)
 
     print(f"Query:\n{query}")
 
