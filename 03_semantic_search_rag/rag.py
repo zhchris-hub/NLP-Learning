@@ -51,7 +51,7 @@ def main():
         base_dir / "data" / "documents.jsonl"
     )
 
-    embeddings = encode_documents(model, documents)
+    embeddings = encode_documents(encoder, documents)
 
     context = answer_query(query, documents, embeddings, encoder, reranker)
 
