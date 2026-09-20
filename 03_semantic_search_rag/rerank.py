@@ -129,7 +129,12 @@ Cross-Encoder 再把 query 与每个候选 document 放在一起打分，
 这一阶段先只完成 rerank()，不要一次把整个 RAG 流程改完。
 """
 
-from sentence_transformers import CrossEncoder
+from pathlib import Path
+
+from sentence_transformers import SentenceTransformer, CrossEncoder
+
+from embed import MODEL_NAME, load_documents, encode_documents
+from retrieve import cosine_search
 
 
 RERANKER_MODEL_NAME = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
@@ -174,15 +179,114 @@ def rerank(query, documents, candidate_indices, reranker):
     暂时不要在这里做 Retriever，也不要 build_context。
     这个函数只负责“候选集重排”。
     """
-    raise NotImplementedError
+    pairs = []
 
+    for index in candidate_indices:
+        document = documents[int(index)]
+
+        document_text = document["text"]
+
+        pair = [query, document_text]
+
+        pairs.append(pair)
+
+    scores = reranker.predict(pairs)
+
+    results = []
+
+    for index, score in zip(candidate_indices, scores):
+        results.append([int(index), float(score)])
+
+    def get_score(item):
+        return item[1]
+
+    results.sort(
+        key=get_score,
+        reverse=True
+    )
+
+    reranked_indices = []
+    reranked_scores = []
+
+    for index, score in results:
+        reranked_indices.append(index)
+        reranked_scores.append(score)
+
+    return reranked_indices, reranked_scores
 
 def main():
-    """等 rerank() 完成后，再写最小测试。"""
+    """测试 Retriever -> Cross-Encoder Reranker 的两阶段检索。"""
     reranker = CrossEncoder(RERANKER_MODEL_NAME)
+    encoder = SentenceTransformer(MODEL_NAME)
 
-    print("Reranker loaded.")
-    print("TODO P2-5: implement rerank()")
+    base_dir = Path(__file__).resolve().parent
+
+    documents = load_documents(
+        base_dir/"data"/"documents.jsonl"
+    )
+
+    embeddings = encode_documents(
+        encoder,
+        documents
+    )
+
+    query = "RAG是怎么检索相关资料的?"
+
+    query_embedding = encoder.encode(query)
+
+    candidate_indices, candidate_scores = cosine_search(
+        query_embedding, 
+        embeddings, 
+        top_k = 3
+    )
+
+    reranked_indices, reranked_scores = rerank(
+        query,
+        documents,
+        candidate_indices,
+        reranker
+    )
+
+    print(f"\nQuery:\n{query}")
+
+    print("\nRetriever Results:")
+
+    rank = 1
+
+    for index, score in zip(
+        candidate_indices,
+        candidate_scores
+    ):
+        document = documents[int(index)]
+
+        print(
+            f"{rank}",
+            f"score={score:.4f}",
+            f"id={document['id']}"
+        )
+
+        print(document["text"])
+
+        rank+=1
+    print("\nReranker Results:")
+
+    rank = 1
+
+    for index, score in zip(
+        reranked_indices,
+        reranked_scores
+    ):
+        document = documents[int(index)]
+
+        print(
+            f"{rank}",
+            f"score={score:.4f}",
+            f"id={document['id']}"
+        )
+
+        print(document["text"])
+
+        rank+=1
 
 
 if __name__ == "__main__":
