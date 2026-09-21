@@ -26,7 +26,11 @@ def answer_query(query, documents, embeddings, encoder, reranker):
     """
     query_embedding = encoder.encode(query)
 
-    candidate_indices, candidate_scores = cosine_search(query_embedding, embeddings, 3)
+    candidate_indices, candidate_scores = cosine_search(
+        query_embedding, 
+        embeddings, 
+        top_k=5
+    )
 
     reranked_indices, reranked_scores = rerank(
         query,
@@ -35,7 +39,9 @@ def answer_query(query, documents, embeddings, encoder, reranker):
         reranker
     )
 
-    context = build_context(documents, reranked_indices)
+    final_indices = reranked_indices[:3]
+    
+    context = build_context(documents, final_indices)
 
     return context
 
