@@ -19,6 +19,26 @@ def build_context(documents, indices):
     return context
 
 
+def build_prompt(query, context):
+    prompt = "你是一个问答助手。"
+
+    prompt += "\n请根据提供的参考资料回答问题。"
+
+    prompt += "\n如果参考资料不足请以回答，请明确说明。"
+
+    prompt += "\n\n参考资料：\n"
+
+    prompt += context
+
+    prompt += "\n\n问题：\n"
+
+    prompt += query
+
+    prompt += "\n\n回答："
+
+    return prompt
+
+
 def answer_query(query, documents, embeddings, encoder, reranker):
     """TODO P2-4: query embedding -> retrieve -> context。
 
@@ -66,6 +86,12 @@ def main():
     print("\nRetrieved Context:\n")
 
     print(context)
+
+    prompt = build_prompt(query, context)
+
+    print("\nPrompt:\n")
+
+    print(prompt)
 
 if __name__ == "__main__":
     main()
