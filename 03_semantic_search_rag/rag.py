@@ -1,10 +1,12 @@
 """Project 02: minimal RAG orchestration."""
 from pathlib import Path
-
+import torch
 from sentence_transformers import SentenceTransformer, CrossEncoder
 from embed import MODEL_NAME, load_documents, encode_documents
 from retrieve import cosine_search
 from rerank import rerank, RERANKER_MODEL_NAME
+from transformers import AutoTokenizer, AutoModelForCausalLM
+GENERATOR_MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 
 def build_context(documents, indices):
     """TODO P2-3: 把 Top-K 文档拼成可供生成模型使用的 context。"""
@@ -24,7 +26,7 @@ def build_prompt(query, context):
 
     prompt += "\n请根据提供的参考资料回答问题。"
 
-    prompt += "\n如果参考资料不足请以回答，请明确说明。"
+    prompt += "\n如果参考资料不足以请回答，请明确说明。"
 
     prompt += "\n\n参考资料：\n"
 
@@ -65,6 +67,31 @@ def answer_query(query, documents, embeddings, encoder, reranker):
 
     return context
 
+def generate_answer(prompt, tokenizer, generator):
+    inputs = tokenizer(
+        prompt,
+        return_tensors="pt"
+    )
+
+    device = next(generator.parameters()).device
+
+    inputs = inputs.to(device)
+
+    outputs = generator.generate(
+        **inputs,
+        max_new_tokens=128
+    )
+
+    input_length = inputs["input_ids"].shape[1]
+
+    generate_ids = outputs[0][input_length:]
+
+    answer = tokenizer.decode(
+        generate_ids,
+        skip_special_tokens=True
+    )
+
+    return answer
 
 def main():
     encoder = SentenceTransformer(MODEL_NAME)
@@ -92,6 +119,24 @@ def main():
     print("\nPrompt:\n")
 
     print(prompt)
+
+    generator_tokenizer = AutoTokenizer.from_pretrained(
+        GENERATOR_MODEL_NAME
+    )
+
+    generator = AutoModelForCausalLM.from_pretrained(
+        GENERATOR_MODEL_NAME
+    )
+
+    answer = generate_answer(
+        prompt, 
+        generator_tokenizer, 
+        generator
+    )
+
+    print("\nAnswer:\n")
+
+    print(answer)
 
 if __name__ == "__main__":
     main()
