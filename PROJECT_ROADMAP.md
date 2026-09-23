@@ -2,6 +2,15 @@
 
 这份路线采用和大型系统代码学习相似的方式：**先接手工程，再沿调用链学习。**
 
+## 当前进度
+
+```text
+Project 01 — BERT 中文文本分类        ✅ 完成
+Project 02 — Semantic Search / RAG    ✅ 完成
+Project 03 — LoRA / PEFT Fine-tuning  ← 当前
+Project 04 — LLM + RAG Capstone       ⏳ 后续
+```
+
 ## 总体循环
 
 ```text
@@ -26,49 +35,87 @@ Code Review
 
 目录：`02_bert_text_classification/`
 
-目标：从 tokenizer、Dataset、DataLoader 一路写到 BERT Fine-tuning 和评估。
+状态：✅ 已完成
 
-上游参考：
-- Hugging Face Transformers 官方仓库
-- `examples/pytorch/text-classification/`
+核心链路：
 
-我们不会直接复制官方大脚本，而是保留它的核心数据流，逐步拆开。
+```text
+CSV
+→ Dataset / DataLoader
+→ Tokenizer
+→ BERT
+→ Pooling
+→ Linear Classifier
+→ Loss / Backward / Optimizer
+→ Evaluation
+```
 
 ## Project 02 — Semantic Search / RAG
 
 目录：`03_semantic_search_rag/`
 
-目标：文档 → Embedding → 向量检索 → Top-K → RAG context。
+状态：✅ 已完成
 
-上游参考：
-- Hugging Face `sentence-transformers`
-- `examples/sentence_transformer/`
+核心链路：
 
-第一版先用 NumPy 做 brute-force cosine search，再引入向量索引和 reranker。
+```text
+Documents
+→ Sentence Embedding
+→ Cosine Retriever
+→ Cross-Encoder Reranker
+→ Final Context
+→ messages / Chat Template
+→ Qwen Generator
+→ Answer
+```
+
+第一版故意没有引入 FAISS、向量数据库或大型 RAG 框架，目的是先看清底层机制。
 
 ## Project 03 — LoRA / PEFT Fine-tuning
 
 目录：`04_lora_peft_finetuning/`
 
+状态：← 当前项目
+
 目标：理解参数高效微调，而不是只会调用 `get_peft_model()`。
+
+核心计划：
+
+```text
+Base Causal LM
+↓
+查看总参数 / 可训练参数
+↓
+LoraConfig
+↓
+get_peft_model
+↓
+再次查看可训练参数
+↓
+最小 SFT
+↓
+保存 Adapter
+↓
+重新加载 Adapter 推理
+```
 
 上游参考：
 - Hugging Face `peft`
 - `examples/causal_language_modeling/`
 
-先观察可训练参数，再跑最小 LoRA SFT，最后比较全量参数与 LoRA 参数规模。
-
 ## Project 04 — LLM + RAG Capstone
 
 目录：`05_llm_rag_capstone/`
 
-目标：把前面三个项目组合成一个可展示的系统：检索、可选 rerank、生成、评估、API。
+状态：⏳ 后续
+
+目标：把前面项目组合成一个可展示系统：检索、可选 rerank、生成、评估、API。
 
 这个项目不追求“套框架越多越好”，而是要求每个模块都能解释和替换。
 
 ## 规则
 
-1. **不要同时做多个项目。** 当前只做 Project 01。
+1. **不要同时做多个项目。** 当前只做 Project 03。
 2. 不直接复制完整答案到 TODO；先自己实现，再 Review。
 3. 每个项目先学最小闭环，再做工程升级。
 4. 读源码只沿当前问题的调用链，不漫游整个仓库。
