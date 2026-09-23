@@ -6,7 +6,7 @@ from embed import MODEL_NAME, load_documents, encode_documents
 from retrieve import cosine_search
 from rerank import rerank, RERANKER_MODEL_NAME
 from transformers import AutoTokenizer, AutoModelForCausalLM
-GENERATOR_MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
+GENERATOR_MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
 
 def build_context(documents, indices):
     """TODO P2-3: 把 Top-K 文档拼成可供生成模型使用的 context。"""
@@ -20,13 +20,12 @@ def build_context(documents, indices):
 
     return context
 
-
 def build_prompt(query, context):
     prompt = "你是一个问答助手。"
 
     prompt += "\n请根据提供的参考资料回答问题。"
 
-    prompt += "\n如果参考资料不足以请回答，请明确说明。"
+    prompt += "\n如果参考资料不足以回答，请明确说明。"
 
     prompt += "\n\n参考资料：\n"
 
@@ -39,7 +38,6 @@ def build_prompt(query, context):
     prompt += "\n\n回答："
 
     return prompt
-
 
 def answer_query(query, documents, embeddings, encoder, reranker):
     """TODO P2-4: query embedding -> retrieve -> context。
@@ -67,10 +65,17 @@ def answer_query(query, documents, embeddings, encoder, reranker):
 
     return context
 
-def generate_answer(prompt, tokenizer, generator):
+def generate_answer(messages, tokenizer, generator):
+    chat_text = tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True
+    )
+    
     inputs = tokenizer(
-        prompt,
-        return_tensors="pt"
+        chat_text,
+        return_tensors="pt",
+        add_special_tokens=False
     )
 
     device = next(generator.parameters()).device
@@ -79,7 +84,7 @@ def generate_answer(prompt, tokenizer, generator):
 
     outputs = generator.generate(
         **inputs,
-        max_new_tokens=128
+        max_new_tokens=256
     )
 
     input_length = inputs["input_ids"].shape[1]
@@ -92,6 +97,37 @@ def generate_answer(prompt, tokenizer, generator):
     )
 
     return answer
+
+def build_messages(query, context):
+    messages = []
+
+    system_message = {
+        "role": "system",
+        "content": (
+            "你是一个严格基于参考资料回答问题的助手。"
+            "你的回答中的每一项事实都必须能从参考资料中直接得到。"
+            "不要使用你自身已有的知识补充参考资料。"
+            "如果参考资料没有说明某个术语的全称、定义、来源或背景，就不要自行解释。"
+            "只回答用户实际询问的内容，不要额外介绍背景知识。"
+            "如果资料不足以回答，请直接回答“参考资料不足以回答该问题”。"
+            "请用两到三句话简洁回答。"
+        )
+    }
+
+    user_message = {
+        "role": "user",
+        "content": (
+            "参考资料: \n"
+            + context
+            +"\n\n问题: \n"
+            + query
+        )
+    }
+
+    messages.append(system_message)
+    messages.append(user_message)
+
+    return messages
 
 def main():
     encoder = SentenceTransformer(MODEL_NAME)
@@ -120,6 +156,12 @@ def main():
 
     print(prompt)
 
+    messages = build_messages(query, context)
+
+    print("\nMessages:\n")
+
+    print(messages)
+
     generator_tokenizer = AutoTokenizer.from_pretrained(
         GENERATOR_MODEL_NAME
     )
@@ -129,7 +171,7 @@ def main():
     )
 
     answer = generate_answer(
-        prompt, 
+        messages, 
         generator_tokenizer, 
         generator
     )
