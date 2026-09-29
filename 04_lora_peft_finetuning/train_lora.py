@@ -39,6 +39,33 @@ def inspect_attention_weights(model):
                 print("numel:",parameter.numel())
                 print("requires_grad:",parameter.requires_grad)
 
+def inspect_lora_weights(model):
+
+    for name, parameter in model.named_parameters():
+        if "model.layers.0.self_attn" in name:
+
+            if (
+                "lora_A" in name
+                or "lora_B" in name
+            ):
+                print("\nname:", name)
+                print("shape:", parameter.shape)
+                print("numel:", parameter.numel())
+                print("requires_grad:", parameter.requires_grad)
+
+def inspect_base_weights_after_lora(model):
+
+    for name, parameter in model.named_parameters():
+        if "model.layers.0.self_attn" in name:
+
+            if (
+                "q_proj.base_layer.weight" in name
+                or "v_proj.base_layer.weight" in name
+            ):
+                print("\nname:", name)
+                print("shape:", parameter.shape)
+                print("requires_grad:", parameter.requires_grad)
+
 
 def main():
     # TODO P3-1: load tokenizer and base model
@@ -94,8 +121,11 @@ def main():
 
     print("\ntrainable_ratio: ", trainable_ratio, "%")
 
+    inspect_lora_weights(model)
 
-
+    print("\nBase weights after LoRA:")
+    
+    inspect_base_weights_after_lora(model)
     # TODO P3-3: create LoraConfig
     # TODO P3-4: get_peft_model
     # TODO P3-5: inspect trainable parameters again
