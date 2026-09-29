@@ -6,15 +6,47 @@
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig, get_peft_model
 
-from inspect_lora import print_parameter_report
 
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 
+def count_parameters(model):
+    total = 0
+    trainable = 0
+
+    for parameter in model.parameters():
+
+        parameter_count = parameter.numel()
+
+        total += parameter_count
+
+        if parameter.requires_grad:
+            trainable += parameter_count
+
+    return total, trainable
 
 def main():
     # TODO P3-1: load tokenizer and base model
+    tokenizer = AutoTokenizer.from_pretrained(
+        MODEL_NAME
+    )
+
+    model = AutoModelForCausalLM.from_pretrained(
+        MODEL_NAME
+    )
+
     # TODO P3-2: inspect original trainable parameters
+    print("\nBefore LoRA:")
+
+    total, trainable = count_parameters(model)
+
+    print("\ntotal_parameters: ", total)
+    print("\ntrainable_parameters: ", trainable)
+
+    trainable_ratio = 100 * trainable / total
+
+    print("\ntrainable_ratio: ", trainable_ratio, "%")
+    
     # TODO P3-3: create LoraConfig
     # TODO P3-4: get_peft_model
     # TODO P3-5: inspect trainable parameters again
