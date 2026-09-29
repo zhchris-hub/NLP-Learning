@@ -71,7 +71,7 @@ def main():
         lora_alpha=16,
         target_modules=[
             "q_proj",
-            "k_proj"
+            "v_proj"
         ],
         lora_dropout=0.05,
         bias="none",
