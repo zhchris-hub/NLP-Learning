@@ -2,7 +2,7 @@
 """
 
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from peft import LoraConfig, get_peft_model
+from peft import LoraConfig, get_peft_model, TaskType
 
 
 
@@ -65,6 +65,36 @@ def main():
     print("\nAttention weights:")
 
     inspect_attention_weights(model)
+
+    lora_config = LoraConfig(
+        r=8,
+        lora_alpha=16,
+        target_modules=[
+            "q_proj",
+            "k_proj"
+        ],
+        lora_dropout=0.05,
+        bias="none",
+        task_type=TaskType.CAUSAL_LM
+    )
+
+    model = get_peft_model(
+        model,
+        lora_config
+    )
+
+    print("\nAfter LoRA:")
+
+    total, trainable = count_parameters(model)
+
+    print("\ntotal_parameters: ", total)
+    print("\ntrainable_parameters: ", trainable)
+
+    trainable_ratio = 100 * trainable / total
+
+    print("\ntrainable_ratio: ", trainable_ratio, "%")
+
+
 
     # TODO P3-3: create LoraConfig
     # TODO P3-4: get_peft_model
