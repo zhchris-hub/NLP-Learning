@@ -1,6 +1,4 @@
 """Project 03: minimal LoRA fine-tuning skeleton.
-
-不要现在运行。等 Project 03 开始时，根据硬件重新确认 base model。
 """
 
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -25,6 +23,23 @@ def count_parameters(model):
 
     return total, trainable
 
+def inspect_attention_weights(model):
+
+    for name, parameter in model.named_parameters():
+        if "model.layers.0.self_attn" in name:
+
+            if (
+                "q_proj.weight" in name
+                or "k_proj.weight" in name
+                or "v_proj.weight" in name
+                or "o_proj.weight" in name
+            ):
+                print("\nname:", name)
+                print("shape:",parameter.shape)
+                print("numel:",parameter.numel())
+                print("requires_grad:",parameter.requires_grad)
+
+
 def main():
     # TODO P3-1: load tokenizer and base model
     tokenizer = AutoTokenizer.from_pretrained(
@@ -46,12 +61,16 @@ def main():
     trainable_ratio = 100 * trainable / total
 
     print("\ntrainable_ratio: ", trainable_ratio, "%")
-    
+
+    print("\nAttention weights:")
+
+    inspect_attention_weights(model)
+
     # TODO P3-3: create LoraConfig
     # TODO P3-4: get_peft_model
     # TODO P3-5: inspect trainable parameters again
     # TODO P3-6: tokenize toy SFT data and write training loop / Trainer version
-    print("Project 03 skeleton ready. Do not start before finishing Project 02.")
+
 
 
 if __name__ == "__main__":
