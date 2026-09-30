@@ -1,19 +1,29 @@
 """Project 03: minimal LoRA fine-tuning skeleton.
+
+当前阶段：
+1. 加载 Qwen Base Model。
+2. 检查 Attention 中真实的 Q/K/V/O 权重矩阵。
+3. 将 LoRA 挂到 q_proj / v_proj。
+4. 检查 Base 权重与 LoRA A/B 的参数状态。
+5. 构造一条最小 SFT 训练样本，并对 Prompt 部分做 labels mask。
 """
 
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig, get_peft_model, TaskType
 
 
-
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 
+
+# 功能：
+# 统计整个模型的参数总量，以及其中真正允许反向传播更新的参数量。
+# total 会统计所有 Parameter；trainable 只统计 requires_grad=True 的 Parameter。
+# 之后可以用这个函数直观看 LoRA 前后 trainable parameters 的变化。
 def count_parameters(model):
     total = 0
     trainable = 0
 
     for parameter in model.parameters():
-
         parameter_count = parameter.numel()
 
         total += parameter_count
@@ -23,11 +33,14 @@ def count_parameters(model):
 
     return total, trainable
 
-def inspect_attention_weights(model):
 
+# 功能：
+# 查看 Qwen 第 0 个 Transformer Layer 中 Attention 的四个投影权重矩阵。
+# q_proj / k_proj / v_proj / o_proj 分别对应 W_Q / W_K / W_V / W_O。
+# 这里打印 shape、参数量和 requires_grad，目的是把公式中的 W 和真实模型参数对应起来。
+def inspect_attention_weights(model):
     for name, parameter in model.named_parameters():
         if "model.layers.0.self_attn" in name:
-
             if (
                 "q_proj.weight" in name
                 or "k_proj.weight" in name
@@ -35,15 +48,20 @@ def inspect_attention_weights(model):
                 or "o_proj.weight" in name
             ):
                 print("\nname:", name)
-                print("shape:",parameter.shape)
-                print("numel:",parameter.numel())
-                print("requires_grad:",parameter.requires_grad)
+                print("shape:", parameter.shape)
+                print("numel:", parameter.numel())
+                print("requires_grad:", parameter.requires_grad)
 
+
+# 功能：
+# 在 get_peft_model() 之后，查看第 0 层 Attention 中新增加的 LoRA A/B 参数。
+# 理论上：
+#   q_proj: A [r, in_features], B [out_features, r]
+#   v_proj: A [r, in_features], B [out_features, r]
+# 并确认这些 LoRA 参数的 requires_grad=True，也就是真正参与训练的参数。
 def inspect_lora_weights(model):
-
     for name, parameter in model.named_parameters():
         if "model.layers.0.self_attn" in name:
-
             if (
                 "lora_A" in name
                 or "lora_B" in name
@@ -53,11 +71,14 @@ def inspect_lora_weights(model):
                 print("numel:", parameter.numel())
                 print("requires_grad:", parameter.requires_grad)
 
-def inspect_base_weights_after_lora(model):
 
+# 功能：
+# LoRA 挂载后，再检查原来的 q_proj / v_proj Base 权重。
+# 这里重点确认原 W 仍然存在，但 requires_grad=False，
+# 也就是 Base Model 权重被冻结，只训练额外增加的 LoRA A/B。
+def inspect_base_weights_after_lora(model):
     for name, parameter in model.named_parameters():
         if "model.layers.0.self_attn" in name:
-
             if (
                 "q_proj.base_layer.weight" in name
                 or "v_proj.base_layer.weight" in name
@@ -66,6 +87,14 @@ def inspect_base_weights_after_lora(model):
                 print("shape:", parameter.shape)
                 print("requires_grad:", parameter.requires_grad)
 
+
+# 功能：
+# 把一条 {"instruction": ..., "response": ...} 样本
+# 组织成 Chat/Instruct 模型使用的 system / user / assistant 对话结构。
+# 返回值是 list[dict]，此时仍然只是 Python 数据，还没有 tokenize。
+#
+# 当前主训练流程暂时没有直接调用这个函数；
+# 保留它用于单独理解“普通样本 -> messages”的结构变化。
 def build_training_messages(sample):
     messages = []
 
@@ -90,6 +119,27 @@ def build_training_messages(sample):
 
     return messages
 
+
+# 功能：
+# 把一条 instruction + response 转换成最小 SFT 所需的模型输入。
+#
+# 数据流：
+#   instruction / response: str
+#       ↓
+#   full_messages / prompt_messages: list[dict]
+#       ↓ apply_chat_template
+#   full_text / prompt_text: str
+#       ↓ tokenizer
+#   input_ids / attention_mask: Tensor [1, T]
+#       ↓
+#   labels: Tensor [1, T]
+#
+# full_text 包含 system + user + assistant 正确答案；
+# prompt_text 只包含 system + user + assistant 开始标记。
+#
+# prompt_length 用来确定“真正答案从哪里开始”。
+# labels 中 Prompt 部分被改成 -100，因此这些位置不会参与 Loss；
+# Assistant Response 部分仍保留真实 token id，作为监督学习目标。
 def prepare_training_sample(
     tokenizer,
     instruction,
@@ -116,6 +166,8 @@ def prepare_training_sample(
     full_messages.append(user_message)
     full_messages.append(assistant_message)
 
+    # 完整训练文本已经包含 Assistant 正确答案，
+    # 因此这里不需要额外添加 generation prompt。
     full_text = tokenizer.apply_chat_template(
         full_messages,
         tokenize=False,
@@ -127,6 +179,9 @@ def prepare_training_sample(
     prompt_messages.append(system_message)
     prompt_messages.append(user_message)
 
+    # Prompt 只包含 system + user。
+    # add_generation_prompt=True 会补上“现在轮到 Assistant 回答”的开始标记，
+    # 方便计算答案开始之前一共有多少个 token。
     prompt_text = tokenizer.apply_chat_template(
         prompt_messages,
         tokenize=False,
@@ -145,17 +200,36 @@ def prepare_training_sample(
         add_special_tokens=False
     )
 
+    # labels 最开始复制完整 input_ids。
+    # clone() 的目的是后面修改 labels 时，不影响模型真正的 input_ids。
     labels = full_inputs["input_ids"].clone()
 
+    # shape = [batch_size, sequence_length]
+    # shape[1] 就是 Prompt 的 token 数量。
     prompt_length = prompt_inputs["input_ids"].shape[1]
 
+    # -100 是 CrossEntropyLoss 默认忽略的 label。
+    # 因此 System + User + Assistant 开始标记只作为上下文输入，
+    # 不参与 Loss；只有真正的 Assistant Response 参与监督学习。
     labels[:, :prompt_length] = -100
 
     return full_inputs, labels
 
 
+# 功能：
+# 串起当前 Project 03 已完成的所有阶段：
+#   加载 Base Model
+#   -> 检查 LoRA 前参数
+#   -> 查看真实 Attention 权重
+#   -> 创建并挂载 LoRA
+#   -> 检查 LoRA 后参数
+#   -> 检查 Base W 与 LoRA A/B
+#   -> 构造并检查一条最小 SFT 训练样本
+#
+# 下一阶段会继续在这里接入：
+#   model forward -> loss -> backward -> optimizer.step()
 def main():
-    # TODO P3-1: load tokenizer and base model
+    # P3-1: load tokenizer and base model
     tokenizer = AutoTokenizer.from_pretrained(
         MODEL_NAME
     )
@@ -164,7 +238,7 @@ def main():
         MODEL_NAME
     )
 
-    # TODO P3-2: inspect original trainable parameters
+    # P3-2: inspect original trainable parameters
     print("\nBefore LoRA:")
 
     total, trainable = count_parameters(model)
@@ -180,6 +254,7 @@ def main():
 
     inspect_attention_weights(model)
 
+    # P3-3: create LoRA configuration
     lora_config = LoraConfig(
         r=8,
         lora_alpha=16,
@@ -192,11 +267,13 @@ def main():
         task_type=TaskType.CAUSAL_LM
     )
 
+    # P3-4: attach LoRA adapters to the Base Model
     model = get_peft_model(
         model,
         lora_config
     )
 
+    # P3-5: inspect trainable parameters after LoRA
     print("\nAfter LoRA:")
 
     total, trainable = count_parameters(model)
@@ -214,6 +291,7 @@ def main():
 
     inspect_base_weights_after_lora(model)
 
+    # P3-6 preparation: build one toy instruction-response SFT sample.
     instruction = "请用一句话解释什么是RAG。"
 
     response = (
@@ -225,7 +303,7 @@ def main():
         tokenizer,
         instruction,
         response
-    )    
+    )
 
     print("\nTraining sample:")
 
@@ -238,11 +316,8 @@ def main():
         (labels != -100).sum().item()
     )
 
-    # TODO P3-3: create LoraConfig
-    # TODO P3-4: get_peft_model
-    # TODO P3-5: inspect trainable parameters again
-    # TODO P3-6: tokenize toy SFT data and write training loop / Trainer version
-
+    # TODO P3-7:
+    # model forward -> loss -> backward -> optimizer.step()
 
 
 if __name__ == "__main__":
