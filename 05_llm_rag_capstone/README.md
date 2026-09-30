@@ -1,10 +1,23 @@
 # Project 04 — LLM + RAG Capstone
 
-> 当前状态：**架构占位，最后再做。**
+> 当前状态：**下一主线，准备开工。**
 
 这个项目用来把前面三个项目组合成一个真正可展示的系统，而不是再学一个孤立 API。
 
-## 最终数据流
+## 已有能力来源
+
+```text
+Project 01
+BERT Fine-tuning / 基础训练闭环
+
+Project 02
+Embedding / Retriever / Cross-Encoder Reranker / RAG
+
+Project 03
+LoRA / PEFT SFT / Adapter 保存与重载
+```
+
+## 目标数据流
 
 ```text
 User Query
@@ -31,8 +44,9 @@ Evaluation
 - reranker
 - generator
 - 可替换 prompt
+- 可选 LoRA Adapter
 - 离线 evaluation
 - 简单 API
 - 日志与错误案例分析
 
-这个目录现在只给接口骨架；具体选型会根据 Project 02/03 的结果决定。
+开始时仍然遵循“先最小闭环，再工程升级”的原则，不一次引入全部组件。
