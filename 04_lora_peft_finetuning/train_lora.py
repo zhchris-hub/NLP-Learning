@@ -66,6 +66,93 @@ def inspect_base_weights_after_lora(model):
                 print("shape:", parameter.shape)
                 print("requires_grad:", parameter.requires_grad)
 
+def build_training_messages(sample):
+    messages = []
+
+    system_message = {
+        "role": "system",
+        "content": "你是一个有帮助的问答助手"
+    }
+
+    user_message = {
+        "role": "user",
+        "content": sample["instruction"]
+    }
+
+    assistant_message = {
+        "role": "assistant",
+        "content": sample["response"]
+    }
+
+    messages.append(system_message)
+    messages.append(user_message)
+    messages.append(assistant_message)
+
+    return messages
+
+def prepare_training_sample(
+    tokenizer,
+    instruction,
+    response
+):
+    full_messages = []
+
+    system_message = {
+        "role": "system",
+        "content": "你是一个有帮助的问答助手。"
+    }
+
+    user_message = {
+        "role": "user",
+        "content": instruction
+    }
+
+    assistant_message = {
+        "role": "assistant",
+        "content": response
+    }
+
+    full_messages.append(system_message)
+    full_messages.append(user_message)
+    full_messages.append(assistant_message)
+
+    full_text = tokenizer.apply_chat_template(
+        full_messages,
+        tokenize=False,
+        add_generation_prompt=False
+    )
+
+    prompt_messages = []
+
+    prompt_messages.append(system_message)
+    prompt_messages.append(user_message)
+
+    prompt_text = tokenizer.apply_chat_template(
+        prompt_messages,
+        tokenize=False,
+        add_generation_prompt=True
+    )
+
+    full_inputs = tokenizer(
+        full_text,
+        return_tensor="pt",
+        add_special_tokens=False
+    )
+
+    prompt_inputs = tokenizer(
+        prompt_text,
+        return_tensor="pt",
+        add_special_tokens=False
+    )
+
+    labels = full_inputs["input_ids"].clone()
+
+    prompt_length = prompt_inputs["input_ids"].shape[1]
+
+    labels[:, :prompt_length] = -100
+
+    return full_inputs, labels
+
 
 def main():
     # TODO P3-1: load tokenizer and base model
@@ -124,8 +211,33 @@ def main():
     inspect_lora_weights(model)
 
     print("\nBase weights after LoRA:")
-    
+
     inspect_base_weights_after_lora(model)
+
+    instruction = "请用一句话解释什么是RAG。"
+
+    response = (
+        "RAG通过检索外部资料并将其作为上下文，"
+        "帮助生成模型回答问题。"
+    )
+
+    inputs, labels = prepare_training_sample(
+        tokenizer,
+        instruction,
+        response
+    )    
+
+    print("\nTraining sample:")
+
+    print("input_ids shape:", inputs["input_ids"].shape)
+    print("attention_mask shape:", inputs["attention_mask"].shape)
+    print("labels shape:", labels.shape)
+
+    print(
+        "number of supervised tokens:",
+        (labels != -100).sum().item()
+    )
+    
     # TODO P3-3: create LoraConfig
     # TODO P3-4: get_peft_model
     # TODO P3-5: inspect trainable parameters again
