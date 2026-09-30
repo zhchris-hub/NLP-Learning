@@ -135,13 +135,13 @@ def prepare_training_sample(
 
     full_inputs = tokenizer(
         full_text,
-        return_tensor="pt",
+        return_tensors="pt",
         add_special_tokens=False
     )
 
     prompt_inputs = tokenizer(
         prompt_text,
-        return_tensor="pt",
+        return_tensors="pt",
         add_special_tokens=False
     )
 
@@ -237,7 +237,7 @@ def main():
         "number of supervised tokens:",
         (labels != -100).sum().item()
     )
-    
+
     # TODO P3-3: create LoraConfig
     # TODO P3-4: get_peft_model
     # TODO P3-5: inspect trainable parameters again
