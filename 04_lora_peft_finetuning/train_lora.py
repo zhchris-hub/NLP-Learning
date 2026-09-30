@@ -10,7 +10,7 @@
 
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig, get_peft_model, TaskType
-
+import torch
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 
@@ -216,6 +216,75 @@ def prepare_training_sample(
     return full_inputs, labels
 
 
+def build_optimizer(model):
+    trainable_parameters = []
+
+    for parameter in model.parameters():
+        if parameter.requires_grad:
+            trainable_parameters.append(parameter)
+
+    optimizer = torch.optim.AdamW(
+        trainable_parameters,
+        lr=1e-4
+    )
+
+    return optimizer
+
+def one_step(
+    model,
+    inputs,
+    labels,
+    optimizer
+):
+    model.train()
+
+    device = next(model.parameters()).device
+
+    input_ids = inputs["input_ids"].to(device)
+
+    attention_mask = inputs["attention_mask"].to(device)
+
+    labels = labels.to(device)
+
+    optimizer.zero_grad()
+
+    outputs = model(
+        input_ids=input_ids,
+        attention_mask=attention_mask,
+        labels=labels
+    )
+
+    loss = outputs.loss
+
+    loss.backward()
+
+    inspect_lora_gradients(model)
+
+    optimizer.step()
+
+    return loss.item()
+
+def inspect_lora_gradients(model):
+
+    for name, parameter in model.named_parameters():
+        if "model.layers.0.self_attn" in name:
+
+            if(
+                "lora_A" in name
+                or "lora_B" in name
+            ):
+                print("\nname:", name)
+
+                if parameter.grad is None:
+                    print("gradient:None")
+
+                else:
+                    print(
+                        "gradient norm:",
+                        parameter.grad.norm().item()
+                    )
+
+
 # 功能：
 # 串起当前 Project 03 已完成的所有阶段：
 #   加载 Base Model
@@ -318,6 +387,17 @@ def main():
 
     # TODO P3-7:
     # model forward -> loss -> backward -> optimizer.step()
+    optimizer = build_optimizer(model)
+
+    loss = one_step(
+        model,
+        inputs,
+        labels,
+        optimizer
+    )
+    
+    print("\nTraining loss:", loss)
+
 
 
 if __name__ == "__main__":
