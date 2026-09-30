@@ -11,7 +11,7 @@
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig, get_peft_model, TaskType
 import torch
-
+from pathlib import Path
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 
 
@@ -334,6 +334,20 @@ def train(
         )
 
 
+def save_adapter(
+    model,
+    tokenizer,
+    output_dir
+):
+    model.save_pretrained(
+        output_dir
+    )
+
+    tokenizer.save_pretrained(
+        output_dir
+    )
+
+
 
 # 功能：
 # 串起当前 Project 03 已完成的所有阶段：
@@ -436,7 +450,16 @@ def main():
         epochs=2
     )
 
+    base_dir = Path(__file__).resolve().parent
 
+    output_dir = (
+        base_dir/"outputs"/"toy_lora_adapter"
+    )
 
+    save_adapter(
+        model,
+        tokenizer,
+        output_dir
+    )
 if __name__ == "__main__":
     main()
