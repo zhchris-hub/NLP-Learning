@@ -258,7 +258,7 @@ def one_step(
 
     loss.backward()
 
-    inspect_lora_gradients(model)
+    #inspect_lora_gradients(model)
 
     optimizer.step()
 
@@ -283,6 +283,56 @@ def inspect_lora_gradients(model):
                         "gradient norm:",
                         parameter.grad.norm().item()
                     )
+
+def train(
+    model,
+    tokenizer,
+    training_samples,
+    epochs=2
+):
+    optimizer = build_optimizer(model)
+
+    for epoch in range(epochs):
+        print(
+            "\nEpoch:",
+            epoch + 1
+        )
+
+        total_loss = 0
+
+        for sample in training_samples:
+            inputs, labels = prepare_training_sample(
+                tokenizer,
+                sample["instruction"],
+                sample["response"]
+            )
+
+            loss = one_step(
+                model,
+                inputs,
+                labels,
+                optimizer
+            )
+
+            total_loss += loss
+
+            print(
+                "instructions:",
+                sample["instruction"]
+            )
+
+            print(
+                "loss:",
+                loss
+            )
+
+        average_loss = total_loss/len(training_samples)
+
+        print(
+            "average_loss:",
+            average_loss
+        )
+
 
 
 # 功能：
@@ -360,43 +410,31 @@ def main():
 
     inspect_base_weights_after_lora(model)
 
-    # P3-6 preparation: build one toy instruction-response SFT sample.
-    instruction = "请用一句话解释什么是RAG。"
+    training_samples = [
+        {
+            "instruction": "请用一句话解释什么是RAG。",
+            "response": "RAG通过检索外部资料并将其作为上下文，帮助生成模型回答问题。"
+        },
+        {
+            "instruction": "请用一句话解释什么是LoRA。",
+            "response": "LoRA通过训练低秩增量矩阵，在冻结原模型大部分参数的情况下实现参数高效微调。"
+        },
+        {
+            "instruction": "请用一句话解释什么是Transformer。",
+            "response": "Transformer通过注意力机制建模序列中不同位置之间的关系。"
+        },
+        {
+            "instruction": "请用一句话解释什么是Embedding。",
+            "response": "Embedding将离散对象映射为连续的稠密向量表示。"
+        }
+    ]
 
-    response = (
-        "RAG通过检索外部资料并将其作为上下文，"
-        "帮助生成模型回答问题。"
-    )
-
-    inputs, labels = prepare_training_sample(
-        tokenizer,
-        instruction,
-        response
-    )
-
-    print("\nTraining sample:")
-
-    print("input_ids shape:", inputs["input_ids"].shape)
-    print("attention_mask shape:", inputs["attention_mask"].shape)
-    print("labels shape:", labels.shape)
-
-    print(
-        "number of supervised tokens:",
-        (labels != -100).sum().item()
-    )
-
-    # TODO P3-7:
-    # model forward -> loss -> backward -> optimizer.step()
-    optimizer = build_optimizer(model)
-
-    loss = one_step(
+    train(
         model,
-        inputs,
-        labels,
-        optimizer
+        tokenizer,
+        training_samples,
+        epochs=2
     )
-    
-    print("\nTraining loss:", loss)
 
 
 
