@@ -37,9 +37,17 @@ class BertClassifier(nn.Module):
         # 4. 创建 Linear(hidden_size -> num_labels)，保存为 self.classifier。
         #
         # 完成后删除下面这一行。
-        raise NotImplementedError(
-            "TODO 1：在 __init__ 中创建 BERT、Dropout 和 Linear 分类头。"
+        self.bert = AutoModel.from_pretrained(model_name)
+
+        self.dropout = nn.Dropout(dropout)
+
+        self.hidden_size = self.bert.config.hidden_size
+
+        self.classifier = nn.Linear(
+            self.hidden_size,
+            num_labels
         )
+        
 
     def forward(
         self,
@@ -72,15 +80,24 @@ class BertClassifier(nn.Module):
         #
         # 得到的 outputs 不是普通 Tensor；
         # 本关需要从中取得 outputs.last_hidden_state。
-        raise NotImplementedError(
-            "TODO 2：调用 BERT，并从 last_hidden_state 中完成 CLS Pooling。"
-        )
 
+        outputs = self.bert(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            token_type_ids=token_type_ids
+        )
         # TODO 3：
         # 从 last_hidden_state 中取所有样本的第 0 个 token：
         # [B, T, H] -> [B, H]
-        #
+        
+        cls_vector = outputs.last_hidden_state[:,0,:]
+
         # TODO 4：
         # cls_vector -> Dropout -> Linear -> logits
         #
         # 最后 return logits。
+        cls_vector = self.dropout(cls_vector)
+
+        logits = self.classifier(cls_vector)
+
+        return logits
