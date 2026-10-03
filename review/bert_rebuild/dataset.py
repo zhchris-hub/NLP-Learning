@@ -5,6 +5,8 @@
 返回单条样本时，序列字段为 Tensor [T]，labels 为标量 Tensor []。
 """
 
+from doctest import Example
+from math import e
 import torch
 from torch.utils.data import Dataset
 
@@ -19,11 +21,14 @@ class TextClassificationDataset(Dataset):
         tokenizer: 已经创建好的 BERT tokenizer，不需要在这里重新加载。
         max_length: 编码后每条序列统一使用的 token 位置数。
         """
-        raise NotImplementedError("TODO 1：请实现 __init__，保存取样本需要的信息。")
+        super.init()
+        self.examples = examples
+        self.tokenizer = tokenizer
+        self.max_length = max_length
 
     def __len__(self):
         """TODO 2：返回样本总数，类型为 int。"""
-        raise NotImplementedError("TODO 2：请实现 __len__，返回样本数量。")
+        return len(self.examples)
 
     def __getitem__(self, index):
         """TODO 3：取出并编码第 index 条样本，返回字典式结构。
@@ -42,4 +47,24 @@ class TextClassificationDataset(Dataset):
         单条 tokenizer 输出有 batch 维 [1, T]；Dataset 返回的是 [T]。
         这里是一句一个分类标签，不是 SFT 的逐 token labels / -100 mask。
         """
-        raise NotImplementedError("TODO 3：请实现 __getitem__，返回一条编码样本。")
+        example = self.examples[index]
+        text = example["text"]
+        label = example["label"]
+
+        encoding = self.tokenizer(
+            text,
+            truncation=True,
+            padding="max_length",
+            max_length=self.max_length,
+            return_tensor="pt"
+        )
+
+        for key, value in encoding.items():
+            encoding[key] = value.squeeze(0)
+        
+        encoding["labels"] = torch.tensor(
+            label,
+            dtype=torch.long
+        )
+
+        return encoding
