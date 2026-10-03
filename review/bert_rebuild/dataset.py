@@ -21,7 +21,7 @@ class TextClassificationDataset(Dataset):
         tokenizer: 已经创建好的 BERT tokenizer，不需要在这里重新加载。
         max_length: 编码后每条序列统一使用的 token 位置数。
         """
-        super.init()
+
         self.examples = examples
         self.tokenizer = tokenizer
         self.max_length = max_length
@@ -56,7 +56,7 @@ class TextClassificationDataset(Dataset):
             truncation=True,
             padding="max_length",
             max_length=self.max_length,
-            return_tensor="pt"
+            return_tensors="pt"
         )
 
         for key, value in encoding.items():
