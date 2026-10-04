@@ -44,16 +44,31 @@ def rerank(
     #     ...
     # ]
 
+    pairs = []
+
+    for index in candidate_indices:
+        document = documents[int(index)]
+
+        pairs.append([query, document["text"]])
+
     # TODO 2：
     # scores = reranker.predict(pairs)
     #
     # 一个 pair 对应一个 relevance score。
 
+    scores = reranker.predict(pairs)
+    
     # TODO 3：
     # 把 candidate index 和 score 绑在一起。
     #
     # results 中每一项可以是：
     # [int(index), float(score)]
+
+    results = []
+
+    for index , score in zip(candidate_indices, scores):
+
+        results.append([int(index), float(score)])
 
     # TODO 4：
     # 按每一项的 score 从大到小排序。
@@ -64,14 +79,26 @@ def rerank(
     #
     # 你选自己更顺手的方式。
 
+    def get_score(item):
+        return item[1]
+
+    results.sort(
+        key=get_score,
+        reverse=True
+    )
+
     # TODO 5：
     # 排序后，再拆成：
     # reranked_indices
     # reranked_scores
+    reranked_indices = []
+    reranked_scores = []
+
+    for index, score in results:
+        reranked_indices.append(index)
+        reranked_scores.append(score)
 
     # TODO 6：
     # return reranked_indices, reranked_scores
 
-    raise NotImplementedError(
-        "TODO：完成 Cross-Encoder candidate reranking。"
-    )
+    return reranked_indices, reranked_scores

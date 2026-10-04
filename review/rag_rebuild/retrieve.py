@@ -37,18 +37,25 @@ def cosine_search(
     # TODO 1：
     # 计算 query 向量长度：
     # query_norm -> scalar
-
+    query_norm = np.linalg.norm(query_embedding)
     # TODO 2：
     # 对 document_embeddings 的每一行求长度：
     # document_norms -> [N]
     #
     # 这里要注意 axis。
 
+    document_norms = np.linalg.norm(
+        document_embeddings,
+        axis=1
+    )
+
     # TODO 3：
     # 做矩阵乘法：
     # [N, d] @ [d] -> [N]
     #
     # 得到每篇文档和 query 的点积。
+
+    dot_products = document_embeddings @ query_embedding
 
     # TODO 4：
     # cosine：
@@ -58,6 +65,10 @@ def cosine_search(
     #
     # scores shape -> [N]
 
+    eps = 1e-12
+
+    scores = dot_products / (document_norms * query_norm + eps)
+
     # TODO 5：
     # np.argsort(scores) 默认从小到大返回 index。
     #
@@ -65,12 +76,14 @@ def cosine_search(
     # 再取前 top_k：
     # top_indices -> [K]
 
+    top_indices = np.argsort(scores)[::-1][:top_k]
+
     # TODO 6：
     # 根据 top_indices 从 scores 中取出 top_scores。
+
+    top_scores = scores[top_indices]
 
     # TODO 7：
     # return top_indices, top_scores
 
-    raise NotImplementedError(
-        "TODO：完成 cosine similarity + Top-K retrieval。"
-    )
+    return top_indices , top_scores

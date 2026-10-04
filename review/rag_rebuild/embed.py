@@ -36,9 +36,13 @@ def load_documents(path: str | Path) -> list[dict]:
     # TODO 4：
     # return documents。
 
-    raise NotImplementedError(
-        "TODO：完成 JSONL -> list[dict]。"
-    )
+    documents = []
+
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            documents.append(json.loads(line))
+        
+    return documents
 
 
 def encode_documents(model, documents):
@@ -66,6 +70,13 @@ def encode_documents(model, documents):
     # TODO 8：
     # return embeddings。
 
-    raise NotImplementedError(
-        "TODO：完成 documents -> texts -> embeddings。"
+    texts = []
+
+    for document in documents:
+        texts.append(document["text"])
+
+    embeddings = model.encode(
+        texts
     )
+
+    return embeddings
