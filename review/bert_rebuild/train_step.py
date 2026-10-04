@@ -38,7 +38,7 @@ def train_one_step(
     # TODO 1：
     # 切换到训练模式。
     # 提示：这会影响 Dropout 等模块。
-
+    model.train()
     # TODO 2：
     # 从 batch 取出 input_ids / attention_mask /
     # token_type_ids / labels，并全部移动到 device。
@@ -47,11 +47,22 @@ def train_one_step(
     # [B, T] -> [B, T]
     # [B]    -> [B]
 
+    input_ids = batch["input_ids"].to(device)
+    attention_mask = batch["attention_mask"].to(device)
+    token_type_ids = batch["token_type_ids"].to(device)
+    labels = batch["labels"].to(device)
+
     # TODO 3：
     # 清空上一次训练 step 留下的梯度。
+    optimizer.zero_grad()
 
     # TODO 4：
     # 调用 model(...) 做 Forward，得到 logits [B, 2]。
+    logits = model(
+        input_ids=input_ids,
+        attention_mask=attention_mask,
+        token_type_ids=token_type_ids
+    )
 
     # TODO 5：
     # 用 criterion(logits, labels) 计算标量 loss。
@@ -60,15 +71,20 @@ def train_one_step(
     # logits: [B, num_labels]
     # labels: [B]，每个元素是类别编号 0 / 1。
 
+    loss = criterion(
+        logits,
+        labels
+    )
     # TODO 6：
     # 反向传播，计算所有 requires_grad=True 参数的梯度。
+    loss.backward()
 
     # TODO 7：
     # optimizer 根据梯度真正更新参数。
-
+    optimizer.step()
     # TODO 8：
     # 返回 loss.item()，把标量 Tensor 变成 Python float。
 
-    raise NotImplementedError(
-        "TODO：完成一个 batch 的训练 Step。"
-    )
+    return loss.item()
+
+    

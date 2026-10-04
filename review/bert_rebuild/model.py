@@ -93,7 +93,7 @@ class BertClassifier(nn.Module):
         if self.pooling == "mean":
             mask = attention_mask.unsqueeze(-1)
 
-            mask = mask.type_as(outputs.last_hidden_State)
+            mask = mask.type_as(outputs.last_hidden_state)
 
             masked_hidden = outputs.last_hidden_state * mask
 
