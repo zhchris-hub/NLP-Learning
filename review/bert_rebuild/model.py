@@ -25,6 +25,7 @@ class BertClassifier(nn.Module):
         model_name,
         num_labels=2,
         dropout=0.1,
+        pooling="cls"
     ):
         super().__init__()
 
@@ -47,6 +48,8 @@ class BertClassifier(nn.Module):
             self.hidden_size,
             num_labels
         )
+
+        self.pooling = pooling
         
 
     def forward(
@@ -86,18 +89,26 @@ class BertClassifier(nn.Module):
             attention_mask=attention_mask,
             token_type_ids=token_type_ids
         )
-        # TODO 3：
-        # 从 last_hidden_state 中取所有样本的第 0 个 token：
-        # [B, T, H] -> [B, H]
         
-        cls_vector = outputs.last_hidden_state[:,0,:]
+        if self.pooling == "mean":
+            mask = attention_mask.unsqueeze(-1)
 
-        # TODO 4：
-        # cls_vector -> Dropout -> Linear -> logits
-        #
-        # 最后 return logits。
-        cls_vector = self.dropout(cls_vector)
+            mask = mask.type_as(outputs.last_hidden_State)
 
-        logits = self.classifier(cls_vector)
+            masked_hidden = outputs.last_hidden_state * mask
 
+            sum_hidden = masked_hidden.sum(dim=1)
+
+            token_count = mask.sum(dim=1).clamp(min=1.0)
+
+            pooled_vector = sum_hidden / token_count
+
+        elif self.pooling == "cls":
+
+            pooled_vector = outputs.last_hidden_state[:,0,:]
+
+        pooled_vector = self.dropout(pooled_vector)
+
+        logits = self.classifier(pooled_vector)
+        
         return logits
