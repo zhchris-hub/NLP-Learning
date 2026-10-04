@@ -1,0 +1,8 @@
+{"id": 1, "text": "BERT 是 Encoder-only Transformer，预训练任务包括 Masked Language Modeling。"}
+{"id": 2, "text": "GPT 使用 Decoder-only Transformer，通过因果掩码进行自回归下一词预测。"}
+{"id": 3, "text": "Attention 中 Query 表示当前要寻找什么，Key 用于匹配，Value 提供实际内容。"}
+{"id": 4, "text": "RAG 先检索与问题相关的文档片段，再把这些片段作为上下文交给生成模型。"}
+{"id": 5, "text": "向量检索常用余弦相似度比较 Query Embedding 与 Document Embedding 的方向接近程度。"}
+{"id": 6, "text": "数据库 B+ 树适合范围查询，而向量索引用于近似最近邻检索，两者解决的问题不同。"}
+{"id": 7, "text": "LoRA 通过训练低秩增量矩阵减少需要更新的参数量，是一种参数高效微调方法。"}
+{"id": 8, "text": "Fine-tuning 会在下游任务数据上继续更新预训练模型参数，使表示适应具体任务。"}
