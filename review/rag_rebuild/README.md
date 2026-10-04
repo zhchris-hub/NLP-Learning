@@ -1,174 +1,287 @@
-# RAG 闭卷重建：前三关
+# RAG 闭卷重建
 
-这次加快节奏，一次性重建前三个核心模块：
+状态：前三关已完成；后半段与最终总入口骨架已就绪。
+
+## 完整路线
 
 ```text
-第 1 关：Documents -> Embeddings
-第 2 关：Embeddings -> Cosine Retriever -> Top-K
-第 3 关：Retriever Candidates -> Cross-Encoder Reranker
+Documents
+↓
+Sentence Embeddings
+↓
+Cosine Retriever
+↓
+Top-K Candidates
+↓
+Cross-Encoder Reranker
+↓
+Final Top-3
+↓
+Context
+↓
+Messages
+↓
+Chat Template
+↓
+Tokenizer
+↓
+Qwen Generator
+↓
+Answer
 ```
 
-这里沿用原项目 `03_semantic_search_rag/` 的接口和概念，不重新换一套实现。
-
-## 目录
+## 当前目录
 
 ```text
 review/rag_rebuild/
 ├── README.md
 ├── requirements.txt
+├── data/
+│   └── documents.jsonl
 ├── embed.py
 ├── check_embed.py
 ├── retrieve.py
 ├── check_retrieve.py
 ├── rerank.py
-└── check_rerank.py
+├── check_rerank.py
+├── rag.py
+└── check_rag.py
 ```
 
-三个 `check_*.py` 都已经写好。核心实现留在对应模块的 TODO 中。
-
-## 第一关：Embedding
-
-目标：
+前三个核心模块已经由你重建完成：
 
 ```text
-documents
-list[dict]
-↓
-取 text
-↓
-texts
-list[str]
-↓
-encoder.encode(...)
-↓
-embeddings
-numpy.ndarray [N, d]
+embed.py
+retrieve.py
+rerank.py
 ```
 
-需要实现：
+现在只需要完成 `rag.py` 中剩余 TODO。
 
-- `load_documents(path)`
-- `encode_documents(model, documents)`
+## 后半段 1：Context
 
-检查脚本不会下载 SentenceTransformer，而是用一个 Toy Encoder 验证：
+```text
+reranked_indices
+↓
+documents[index]["text"]
+↓
+selected_texts: list[str]
+↓
+"\n\n".join(...)
+↓
+context: str
+```
 
-- JSONL -> `list[dict]`
-- 传给 encoder 的必须是 `list[str]`
-- 输出必须是 `numpy.ndarray [N, d]`
+实现：
 
-运行：
+```python
+build_context(documents, indices)
+```
+
+## 后半段 2：两阶段检索串联
+
+实现：
+
+```python
+answer_query(
+    query,
+    documents,
+    embeddings,
+    encoder,
+    reranker,
+)
+```
+
+数据流：
+
+```text
+query: str
+↓
+encoder.encode()
+↓
+query_embedding [d]
+↓
+cosine_search(..., top_k=5)
+↓
+candidate_indices [5]
+↓
+rerank(...)
+↓
+reranked_indices
+↓
+[:3]
+↓
+build_context()
+↓
+context: str
+```
+
+## 后半段 3：Messages
+
+实现：
+
+```python
+build_messages(query, context)
+```
+
+目标类型：
+
+```text
+messages: list[dict]
+```
+
+包含：
+
+```text
+system
+→ 回答规则
+
+user
+→ Context + Query
+```
+
+注意三层不要混：
+
+```text
+messages
+→ 对话逻辑结构
+
+apply_chat_template
+→ 模型专属聊天文本
+
+tokenizer
+→ 文本变 Token IDs
+```
+
+## 后半段 4：Generator
+
+实现：
+
+```python
+generate_answer(
+    messages,
+    tokenizer,
+    generator,
+)
+```
+
+核心数据流：
+
+```text
+messages
+↓
+apply_chat_template()
+↓
+chat_text: str
+↓
+tokenizer()
+↓
+input_ids: Tensor [1,T]
+↓
+generator.generate()
+↓
+outputs: Tensor [1,T+new]
+↓
+切掉前 T 个 Prompt tokens
+↓
+generated_ids: Tensor [new]
+↓
+decode()
+↓
+answer: str
+```
+
+## 后半段 5：最终 main()
+
+`main()` 负责把所有模块按顺序串起来：
+
+```text
+加载 Encoder / Reranker
+↓
+读取 documents.jsonl
+↓
+文档 Embedding
+↓
+Retriever + Reranker
+↓
+Context
+↓
+Messages
+↓
+加载 Qwen tokenizer / generator
+↓
+Generate
+↓
+打印 Query / Context / Answer
+```
+
+真实模型配置沿用原项目：
+
+```text
+Retriever Encoder:
+sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+
+Reranker:
+cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+
+Generator:
+Qwen/Qwen2.5-1.5B-Instruct
+```
+
+## 检查方式
+
+前三关：
 
 ```powershell
 python .\review\rag_rebuild\check_embed.py
-```
-
-## 第二关：Cosine Retriever
-
-输入：
-
-```text
-query_embedding      [d]
-document_embeddings  [N, d]
-```
-
-目标：
-
-```text
-query norm                  scalar
-document norms              [N]
-dot products                [N]
-cosine scores               [N]
-top_indices                 [K]
-top_scores                  [K]
-```
-
-核心 Shape：
-
-```text
-[N, d] @ [d]
-→ [N]
-```
-
-需要实现：
-
-- `cosine_search(query_embedding, document_embeddings, top_k=3)`
-
-运行：
-
-```powershell
 python .\review\rag_rebuild\check_retrieve.py
-```
-
-## 第三关：Cross-Encoder Reranker
-
-Retriever 已经给出候选文档位置：
-
-```text
-candidate_indices
-[K]
-```
-
-Reranker 需要构造：
-
-```text
-[
-    [query, document_text],
-    [query, document_text],
-    ...
-]
-```
-
-然后：
-
-```text
-reranker.predict(pairs)
-↓
-scores [K]
-↓
-把 index 和 score 绑在一起
-↓
-按 score 从高到低排序
-↓
-reranked_indices
-reranked_scores
-```
-
-需要实现：
-
-- `rerank(query, documents, candidate_indices, reranker)`
-
-检查脚本使用 Toy Reranker，不下载真实 Cross-Encoder。
-
-运行：
-
-```powershell
 python .\review\rag_rebuild\check_rerank.py
 ```
 
-## 这三关完成后你应该能自己讲出来
+后半段全部完成后：
 
-```text
-Documents
-↓
-Sentence Embeddings [N,d]
-
-Query
-↓
-Query Embedding [d]
-
-[N,d] @ [d]
-↓
-Cosine Scores [N]
-↓
-Top-K indices
-
-Top-K
-↓
-[query, document] pairs
-↓
-Cross-Encoder
-↓
-Rerank
+```powershell
+python .\review\rag_rebuild\check_rag.py
 ```
 
-先别碰 Context 和 Qwen。前三关都通过后，再一次性进入后半段。
+这个检查使用 Toy Encoder / Toy Reranker / Toy Tokenizer / Toy Generator，
+不下载真实模型，但会完整验证：
+
+```text
+Embedding
+→ Retriever
+→ Reranker
+→ Context
+→ Messages
+→ Chat Template
+→ Generate
+→ Answer
+```
+
+如果 Toy 全链路通过，再运行真实版本：
+
+```powershell
+python .\review\rag_rebuild\rag.py
+```
+
+真实版本首次运行可能需要下载多个 Hugging Face 模型。
+
+## 最后应掌握的数据类型
+
+| 变量 | 类型 | 典型 shape / 含义 |
+|---|---|---|
+| query | str | 用户问题 |
+| documents | list[dict] | 原始文档 |
+| texts | list[str] | 文档文本 |
+| document_embeddings | numpy.ndarray | [N,d] |
+| query_embedding | numpy.ndarray | [d] |
+| candidate_indices | numpy.ndarray | [K] |
+| context | str | 最终检索资料 |
+| messages | list[dict] | system/user 对话 |
+| chat_text | str | 模型聊天文本 |
+| input_ids | torch.Tensor | [1,T] |
+| outputs | torch.Tensor | [1,T+new] |
+| generated_ids | torch.Tensor | [new] |
+| answer | str | 最终回答 |
+
+完成 `rag.py` 和 `check_rag.py` 后，这次 RAG 重建就结束。
