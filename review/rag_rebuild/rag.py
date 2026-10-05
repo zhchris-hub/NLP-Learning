@@ -17,7 +17,6 @@
 """
 
 from pathlib import Path
-from pyexpat.errors import messages
 
 import torch
 from sentence_transformers import (
@@ -348,11 +347,11 @@ def main():
     # 创建：
     # encoder = SentenceTransformer(MODEL_NAME)
     # reranker = CrossEncoder(RERANKER_MODEL_NAME)
-    encoder = SentenceTransformer.from_pretrained(
+    encoder = SentenceTransformer(
         MODEL_NAME
     )
 
-    reranker = CrossEncoder.from_pretrained(
+    reranker = CrossEncoder(
         RERANKER_MODEL_NAME
     )
 
