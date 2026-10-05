@@ -43,11 +43,19 @@ def load_lora_model(
     # 因为训练阶段已经把 tokenizer
     # 一起保存到了 Adapter 目录。
 
+    tokenizer = AutoTokenizer.from_pretrained(
+        adapter_dir
+    )
+
     # TODO 2：
     # base_model =
     # AutoModelForCausalLM.from_pretrained(
     #     MODEL_NAME
     # )
+
+    base_model = AutoModelForCausalLM.from_pretrained(
+        MODEL_NAME
+    )
 
     # TODO 3：
     # model = PeftModel.from_pretrained(
@@ -55,12 +63,15 @@ def load_lora_model(
     #     adapter_dir,
     # )
 
+    model = PeftModel.from_pretrained(
+        base_model,
+        adapter_dir,
+    )
+
     # TODO 4：
     # return tokenizer, model
 
-    raise NotImplementedError(
-        "TODO：完成 Base Qwen + Adapter 重载。"
-    )
+    return tokenizer, model
 
 
 def generate_answer(
@@ -73,6 +84,8 @@ def generate_answer(
     # TODO 5：
     # model.eval()
 
+    model.eval()
+
     # TODO 6：
     # 构造：
     # system_message
@@ -83,6 +96,21 @@ def generate_answer(
     #     user_message,
     # ]
 
+    messages = []
+
+    system_message = {
+        "role":"system",
+        "content":"你是一个有帮助的问答助手",
+    }
+
+    user_message = {
+        "role":"user",
+        "content":question,
+    }
+
+    messages.append(system_message),
+    messages.append(user_message)
+
     # TODO 7：
     # apply_chat_template(
     #     messages,
@@ -91,6 +119,12 @@ def generate_answer(
     # )
     #
     # 得到 text: str。
+
+    text = tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True,
+    )
 
     # TODO 8：
     # tokenizer(
@@ -101,9 +135,18 @@ def generate_answer(
     #
     # 得到 inputs。
 
+    inputs = tokenizer(
+        text,
+        return_tensors="pt",
+        add_special_tokens=False,
+    )
+
     # TODO 9：
     # device = next(model.parameters()).device
     # inputs = inputs.to(device)
+
+    device = next(model.parameters()).device
+    inputs = inputs.to(device)
 
     # TODO 10：
     # with torch.no_grad():
@@ -112,12 +155,21 @@ def generate_answer(
     #         max_new_tokens=80,
     #     )
 
+    with torch.no_grad():
+        outputs = model.generate(
+            **inputs,
+            max_new_tokens=80,
+        )
+
     # TODO 11：
     # input_length =
     # inputs["input_ids"].shape[1]
     #
     # generated_ids =
     # outputs[0][input_length:]
+
+    input_length = inputs["input_ids"].shape[1]
+    generated_ids = outputs[0][input_length:]
 
     # TODO 12：
     # tokenizer.decode(
@@ -127,9 +179,12 @@ def generate_answer(
     #
     # return answer
 
-    raise NotImplementedError(
-        "TODO：完成 LoRA 模型推理。"
+    answer = tokenizer.decode(
+        generated_ids,
+        skip_special_tokens=True,
     )
+
+    return answer
 
 
 def main():
@@ -137,20 +192,30 @@ def main():
     # tokenizer, model =
     # load_lora_model()
 
+    tokenizer, model = load_lora_model()
+
     # TODO 14：
     # question =
     # "请用一句话解释什么是LoRA。"
+
+    question = "请用一句话解释什么是LoRA"
 
     # TODO 15：
     # answer =
     # generate_answer(...)
 
+    answer = generate_answer(
+        model,
+        tokenizer,
+        question
+    )
+    
     # TODO 16：
     # 打印 question / answer。
 
-    raise NotImplementedError(
-        "TODO：完成 Adapter 重载与推理主入口。"
-    )
+    print("question:",question)
+
+    print("answer:",answer)
 
 
 if __name__ == "__main__":

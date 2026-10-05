@@ -13,6 +13,7 @@ from peft import (
     TaskType,
     get_peft_model,
 )
+from peft.tuners import lora
 
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
@@ -29,11 +30,15 @@ def count_parameters(model):
     # 再累计 trainable。
     #
     # return total, trainable
+    total = 0
+    trainable = 0
+    for parameter in model.parameters():
+        total += parameter.numel()
 
-    raise NotImplementedError(
-        "TODO：统计总参数与可训练参数。"
-    )
+        if parameter.requires_grad:
+            trainable += parameter.numel()
 
+    return total, trainable
 
 def build_lora_config():
     """创建并返回本次复习使用的 LoraConfig。"""
@@ -50,10 +55,16 @@ def build_lora_config():
     #
     # return config
 
-    raise NotImplementedError(
-        "TODO：创建 LoraConfig。"
+    loraconfig = LoraConfig(
+        r=8,
+        lora_alpha=16,
+        target_modules=["q_proj","v_proj"],
+        lora_dropout=0.05,
+        bias="none",
+        task_type=TaskType.CAUSAL_LM,
     )
 
+    return loraconfig
 
 def attach_lora(base_model):
     """把 LoRA Adapter 挂到 Base Model 上并返回 PEFT Model。"""
@@ -70,6 +81,11 @@ def attach_lora(base_model):
     # TODO 5：
     # return model
 
-    raise NotImplementedError(
-        "TODO：把 LoRA 挂到 Base Model。"
+    config = build_lora_config()
+
+    model = get_peft_model(
+        base_model,
+        config
     )
+
+    return model

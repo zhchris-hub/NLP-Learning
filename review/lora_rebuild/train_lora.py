@@ -74,6 +74,29 @@ def prepare_training_sample(
     # prompt_messages:
     # system + user
 
+    full_messages = []
+    prompt_messages = []
+    system_message = {
+        "role":"system",
+        "content":"你是一个有帮助的问答助手",
+    }
+
+    user_message = {
+        "role":"user",
+        "content":instruction
+    }
+
+    assistent_message = {
+        "role":"assistant",
+        "content":response
+    }
+
+    full_messages.append(system_message)
+    full_messages.append(user_message)
+    full_messages.append(assistent_message)
+
+    prompt_messages.append(system_message)
+    prompt_messages.append(user_message)
     # TODO 2：
     # full_text：
     # apply_chat_template(
@@ -82,6 +105,12 @@ def prepare_training_sample(
     #     add_generation_prompt=False,
     # )
 
+    full_text = tokenizer.apply_chat_template(
+        full_messages,
+        tokenize=False,
+        add_generation_prompt=False,
+    )
+
     # TODO 3：
     # prompt_text：
     # apply_chat_template(
@@ -89,6 +118,11 @@ def prepare_training_sample(
     #     tokenize=False,
     #     add_generation_prompt=True,
     # )
+    prompt_text = tokenizer.apply_chat_template(
+        prompt_messages,
+        tokenize=False,
+        add_generation_prompt=True
+    )    
 
     # TODO 4：
     # 分别 tokenizer(full_text) / tokenizer(prompt_text)
@@ -97,22 +131,38 @@ def prepare_training_sample(
     # return_tensors="pt"
     # add_special_tokens=False
 
+    full_inputs = tokenizer(
+        full_text,
+        return_tensors="pt",
+        add_special_tokens=False,
+    )
+
+    prompt_inputs = tokenizer(
+        prompt_text,
+        return_tensors="pt",
+        add_special_tokens=False,
+    )
+
     # TODO 5：
     # labels = full_inputs["input_ids"].clone()
 
+    labels = full_inputs["input_ids"].clone()
+    
     # TODO 6：
     # prompt_length =
     # prompt_inputs["input_ids"].shape[1]
 
+    prompt_length = prompt_inputs["input_ids"].shape[1]
+
     # TODO 7：
     # labels[:, :prompt_length] = -100
+
+    labels[:,:prompt_length] = -100
 
     # TODO 8：
     # return full_inputs, labels
 
-    raise NotImplementedError(
-        "TODO：完成 instruction-response -> SFT inputs / labels。"
-    )
+    return full_inputs, labels
 
 
 def build_optimizer(
@@ -134,10 +184,18 @@ def build_optimizer(
     # )
     #
     # return optimizer
+    trainable_parameters = []
 
-    raise NotImplementedError(
-        "TODO：创建只更新可训练参数的 AdamW。"
+    for parameter in model.parameters():
+        if parameter.requires_grad:
+            trainable_parameters.append(parameter)
+
+    optimizer = torch.optim.AdamW(
+        trainable_parameters,
+        lr=lr,
     )
+
+    return optimizer
 
 
 def train_one_step(
@@ -150,7 +208,7 @@ def train_one_step(
 
     # TODO 11：
     # model.train()
-
+    model.train()
     # TODO 12：
     # device = next(model.parameters()).device
     #
@@ -160,9 +218,16 @@ def train_one_step(
     # labels
     # 搬到 device。
 
+    device = next(model.parameters()).device
+    input_ids = inputs["input_ids"].to(device)
+    attention_mask = inputs["attention_mask"].to(device)
+    labels = labels.to(device)
+
     # TODO 13：
     # optimizer.zero_grad()
 
+    optimizer.zero_grad()
+    
     # TODO 14：
     # model(
     #     input_ids=...,
@@ -172,18 +237,25 @@ def train_one_step(
     #
     # 得到 outputs。
 
+    outputs = model(
+        input_ids=input_ids,
+        attention_mask=attention_mask,
+        labels=labels,
+    )
+
     # TODO 15：
     # loss = outputs.loss
     # loss.backward()
     # optimizer.step()
 
+    loss = outputs.loss
+    loss.backward()
+    optimizer.step()
+
     # TODO 16：
     # return loss.item()
 
-    raise NotImplementedError(
-        "TODO：完成一次 LoRA SFT 训练 Step。"
-    )
-
+    return loss.item()
 
 def train(
     model,
@@ -196,8 +268,12 @@ def train(
     # TODO 17：
     # optimizer = build_optimizer(model)
 
+    optimizer = build_optimizer(model)
+
     # TODO 18：
     # history = []
+
+    history = []
 
     # TODO 19：
     # for epoch in range(epochs):
@@ -214,12 +290,31 @@ def train(
     #     history.append(average_loss)
     #     打印 epoch / average_loss
 
+    for epoch in range(epochs):
+        total_loss = 0.0
+
+        for sample in training_samples:
+            full_inputs, labels = prepare_training_sample(
+                tokenizer,
+                sample["instruction"],
+                sample["response"]
+            )
+            loss = train_one_step(
+                model,
+                full_inputs,
+                labels,
+                optimizer,
+            )
+
+            total_loss += loss
+        average_loss = total_loss / len(training_samples)
+        history.append(average_loss)
+
     # TODO 20：
     # return history
 
-    raise NotImplementedError(
-        "TODO：完成多样本、多 Epoch LoRA SFT。"
-    )
+    return history
+
 
 
 def save_adapter(
@@ -233,9 +328,8 @@ def save_adapter(
     # model.save_pretrained(output_dir)
     # tokenizer.save_pretrained(output_dir)
 
-    raise NotImplementedError(
-        "TODO：保存 LoRA Adapter 与 tokenizer。"
-    )
+    model.save_pretrained(output_dir)
+    tokenizer.save_pretrained(output_dir)
 
 
 def main():
@@ -244,13 +338,19 @@ def main():
     # TODO 22：
     # 加载 tokenizer：
     # AutoTokenizer.from_pretrained(MODEL_NAME)
-
+    tokenizer = AutoTokenizer.from_pretrained(
+        MODEL_NAME
+    )
     # TODO 23：
     # 加载 Base Qwen：
     # AutoModelForCausalLM.from_pretrained(MODEL_NAME)
-
+    base_model = AutoModelForCausalLM.from_pretrained(
+        MODEL_NAME
+    )
     # TODO 24：
     # 调用 attach_lora(base_model)
+
+    model = attach_lora(base_model)
 
     # TODO 25：
     # 调用 train(
@@ -260,6 +360,13 @@ def main():
     #     epochs=2,
     # )
 
+    history = train(
+        model,
+        tokenizer,
+        TRAINING_SAMPLES,
+        epochs=2,
+    )
+
     # TODO 26：
     # output_dir：
     #
@@ -267,15 +374,21 @@ def main():
     # / "outputs"
     # / "toy_lora_adapter"
 
+    output_dir = Path(__file__).resolve().parent / "outputs" / "toy_lora_adapter"
+
     # TODO 27：
     # save_adapter(...)
     #
     # 最后打印 history 和 output_dir。
 
-    raise NotImplementedError(
-        "TODO：把真实 LoRA SFT 训练主线串起来。"
+    save_adapter(
+        model,
+        tokenizer,
+        output_dir
     )
 
+    print("history:",history)
+    print("output:",output_dir)
 
 if __name__ == "__main__":
     main()
