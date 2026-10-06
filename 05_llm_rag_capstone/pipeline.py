@@ -164,10 +164,39 @@ class RAGPipeline:
         #
         # TODO 6：
         # return results
+        if not query.strip():
+            raise ValueError("query不能为空")
 
-        raise NotImplementedError(
-            "TODO：完成 Query -> Top-K chunks 检索。"
+        if top_k <= 0:
+            raise ValueError("top_k 必须大于 0。")
+
+        query_embedding = self.encoder.encode(
+            query,
+            convert_to_numpy=True,
         )
+        
+        query_norm = np.linalg.norm(query_embedding)
+
+        embeddings_norm = np.linalg.norm(
+            self.embeddings,
+            axis=1,
+        )
+
+        dot_products = self.embeddings @ query_embedding
+
+        eps = 1e-12
+        scores = dot_products / (embeddings_norm * query_norm + eps)
+
+        top_indices = np.argsort(scores)[::-1][:top_k]
+        results = []
+
+        for i in top_indices:
+            result = dict(self.chunks[i])
+            result["index"] = int(i)
+            result["retrieval_score"] = float(scores[i])
+            results.append(result)
+
+        return results
 
     def rerank(
         self,
@@ -225,9 +254,42 @@ class RAGPipeline:
         #
         # return reranked_results
 
-        raise NotImplementedError(
-            "TODO：完成 Cross-Encoder Rerank。"
+        if top_k <= 0:
+            raise ValueError("top_k不能那个小于等于0")
+
+        if self.reranker is None:
+            return results[:top_k]
+
+        pairs = []
+
+        if not results:
+            return results
+
+        for result in results:
+            pair = [query, result["text"]]
+            pairs.append(pair)
+
+        scores = self.reranker.predict(pairs)
+
+        rerank_results = []
+
+        for result, score in zip(results, scores):
+
+            copied_result = dict(result)
+
+            copied_result["rerank_score"] = float(score)
+
+            rerank_results.append(copied_result)
+
+        def get_score(item):
+            return item["rerank_score"]
+        
+        rerank_results.sort(
+            key=get_score,
+            reverse=True,
         )
+
+        return rerank_results[:top_k]
 
     def build_context(
         self,
@@ -266,10 +328,20 @@ class RAGPipeline:
         # 得到 context。
         #
         # return context
+        blocks = []
 
-        raise NotImplementedError(
-            "TODO：完成最终证据 -> Context。"
-        )
+        for result in results:
+            block = (
+                f"[来源:{result['source']} |"
+                f"chunk:{result['chunk_id']}]\n"
+                f"{result['text']}"
+            )
+            blocks.append(block)
+
+        context = "\n\n".join(blocks)
+
+        return context
+
 
     def generate(
         self,
@@ -293,16 +365,6 @@ class RAGPipeline:
             -> decode
             -> answer: str
         """
-
-        if (
-            self.tokenizer is None
-            or self.generator is None
-        ):
-            raise RuntimeError(
-                "当前 Pipeline 没有 tokenizer / generator，"
-                "只能做检索，不能生成答案。"
-            )
-
         # TODO 15：
         # 构造 system / user messages。
         #
@@ -334,10 +396,69 @@ class RAGPipeline:
         # decode 新生成 token。
         #
         # return answer
+        if (
+            self.tokenizer is None
+            or self.generator is None
+        ):
+            raise RuntimeError(
+                "当前 Pipeline 没有 tokenizer / generator"
+            )
 
-        raise NotImplementedError(
-            "TODO：完成 Context + Query -> LLM Answer。"
+        system_message = {
+            "role":"system",
+            "content":(
+                "你是一个严格基于参考资料回答问题的助手。"
+                "严格依据参考资料回答"
+                "资料不足则明确说明"
+                "不要自行补充资料外事实"
+            )
+        }
+
+        context_message = {
+            "role":"user",
+            "content": (
+                "参考资料：\n"
+                + context
+                + "\n\n问题：\n"
+                + query
+            )
+        }
+        
+        messages = []
+        messages.append(system_message)
+        messages.append(context_message)
+
+        chat_text = self.tokenizer.apply_chat_template(
+            messages,
+            tokenize=False,
+            add_generation_prompt=True
         )
+
+        inputs = self.tokenizer(
+            chat_text,
+            return_tensors="pt",
+            add_special_tokens=False,
+        )
+
+        device = next(self.generator.parameters()).device
+        inputs = inputs.to(device)
+
+        self.generator.eval()
+        with torch.no_grad():
+            outputs = self.generator.generate(
+                **inputs,
+                max_new_tokens=256,
+            )
+
+        input_length = inputs["input_ids"].shape[1]
+        generated_ids = outputs[0][input_length:]
+        answer = self.tokenizer.decode(
+            generated_ids,
+            skip_special_tokens=True,
+        )
+
+        return answer
+
 
     def answer(
         self,
@@ -399,6 +520,47 @@ class RAGPipeline:
         #     "sources": sources,
         # }
 
-        raise NotImplementedError(
-            "TODO：完成完整在线 RAG 串联。"
+        results = self.retrieve(
+            query,
+            retrieve_top_k,
         )
+
+        evidence = self.rerank(
+            query,
+            results,
+            final_top_k,
+        )
+
+        context = self.build_context(
+            evidence,
+        )
+
+        answer = self.generate(
+            query,
+            context,
+        )
+
+        sources = []
+
+        for result in evidence:
+            source = {
+                "chunk_id":result["chunk_id"],
+                "source":result["source"],
+                "text":result["text"],
+                "retrieval_score":result[
+                    "retrieval_score"
+                ],
+            }
+            
+            if "rerank_score" in result:
+                source["rerank_score"] = (
+                    result["rerank_score"]
+                )
+
+            sources.append(source)
+
+        return {
+            "query":query,
+            "answer":answer,
+            "sources":sources,
+        }
