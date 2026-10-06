@@ -7,7 +7,7 @@
 import json
 from pathlib import Path
 
-
+# 讲文件夹下文档保存下来，用于后续处理
 def load_documents(input_dir):
     """递归读取目录，返回 list[dict]，一项是一整篇文档。
 
@@ -69,7 +69,7 @@ def load_documents(input_dir):
 
     return documents
 
-
+# 将每一份文档进行chunk切片成为一个列表
 def chunk_document(document, chunk_size=300, chunk_overlap=60):
     """把一整篇文档切成有重叠的片段，返回 list[dict]。
 
@@ -147,8 +147,7 @@ def chunk_document(document, chunk_size=300, chunk_overlap=60):
 
     return chunks
 
-
-
+# 保存最终的chunks以jsonl的形式保存在文件中
 def save_chunks(chunks, output_path):
     """把 list[dict] 保存为 UTF-8 JSONL，返回 None。
 

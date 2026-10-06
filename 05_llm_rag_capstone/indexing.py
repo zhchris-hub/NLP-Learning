@@ -4,12 +4,13 @@
 转换成可以被 Retriever 使用的向量矩阵 embeddings.npy。
 """
 
+from ast import Raise
 import json
 from pathlib import Path
 
 import numpy as np
 
-
+# 将文件中的jsonl中的chunks转化为chunks列表对象提取出来
 def load_chunks(chunks_path):
     """读取 JSONL，返回 list[dict]。
 
@@ -44,12 +45,29 @@ def load_chunks(chunks_path):
     #
     # TODO 4：
     # return chunks
+    chunks_path = Path(chunks_path)
 
-    raise NotImplementedError(
-        "TODO：完成 chunks.jsonl -> list[dict]。"
-    )
+    if not chunks_path.exists():
+        raise FileNotFoundError(
+            f"文件不存在: {chunks_path}"
+        )
+
+    if not chunks_path.is_file():
+        raise IsADirectoryError(
+            f"不是文件: {chunks_path}"
+        )
 
 
+    chunks = []
+
+    with open(chunks_path, "r", encoding="utf-8") as f:
+        for line in f:
+
+            chunks.append(json.loads(line))
+
+    return chunks 
+
+# 将chunks对象中的文本数据转化为对应的句向量并返回embeddings
 def encode_chunks(encoder, chunks):
     """把 chunks 中的 text 编码成 numpy.ndarray [N, d]。
 
@@ -89,11 +107,30 @@ def encode_chunks(encoder, chunks):
     # TODO 9：
     # return embeddings
 
-    raise NotImplementedError(
-        "TODO：完成 chunks -> embeddings [N,d]。"
+    texts = []
+
+    if len(chunks) == 0:
+        raise ValueError(
+            f"输入chunks为空"
+        )
+
+    for chunk in chunks:
+        texts.append(chunk["text"])
+
+    embeddings = encoder.encode(
+        texts,
+        convert_to_numpy=True,
     )
 
+    if not embeddings.ndim == 2 or not embeddings.shape[0] == len(chunks):
+        raise ValueError(
+            f"返回向量不是二维或者chunks转化数据没对齐"
+        )
 
+    return embeddings
+
+
+# 将转化完成的embeddings向量存到output_path文件下 
 def save_embeddings(embeddings, output_path):
     """把向量矩阵保存成 .npy 文件，返回 None。
 
@@ -122,11 +159,16 @@ def save_embeddings(embeddings, output_path):
     #
     # 不需要显式 return。
 
-    raise NotImplementedError(
-        "TODO：完成 embeddings -> embeddings.npy。"
+    output_path = Path(output_path)
+
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
     )
 
+    np.save(output_path, embeddings)
 
+# 将embeddings从其文件中取出来
 def load_embeddings(embeddings_path):
     """读取 .npy 并返回 numpy.ndarray。
 
@@ -145,6 +187,18 @@ def load_embeddings(embeddings_path):
     # TODO 16：
     # return embeddings
 
-    raise NotImplementedError(
-        "TODO：完成 embeddings.npy -> numpy.ndarray。"
-    )
+    embeddings_path = Path(embeddings_path)
+
+    if not embeddings_path.exists():
+        raise FileNotFoundError(
+            f"{embeddings_path}文件夹不存在"
+        )
+
+    if not embeddings_path.is_file():
+        raise IsADirectoryError(
+            f"{embeddings_path}该路径是一个文件夹"
+        )
+    
+    embeddings = np.load(embeddings_path)
+
+    return embeddings
