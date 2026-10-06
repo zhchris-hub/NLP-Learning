@@ -1,0 +1,5 @@
+{"query":"每名成员每周最多可以预约几次学习室？","expected_sources":["demo_lab/booking.md"],"answer_keywords":["三次"],"should_answer":true}
+{"query":"星河学习室周末开放到几点？","expected_sources":["demo_lab/booking.md"],"answer_keywords":["下午五点"],"should_answer":true}
+{"query":"开发板可以借用多久？","expected_sources":["equipment.txt"],"answer_keywords":["七天"],"should_answer":true}
+{"query":"学习室管理员的手机号是多少？","expected_sources":["demo_lab/booking.md"],"answer_keywords":["资料不足"],"should_answer":false}
+{"query":"设备损坏后的赔偿金额是多少？","expected_sources":["equipment.txt"],"answer_keywords":["资料不足"],"should_answer":false}
