@@ -62,7 +62,9 @@ def load_chunks(chunks_path):
 
     with open(chunks_path, "r", encoding="utf-8") as f:
         for line in f:
-
+            if not line.strip():
+                continue
+            
             chunks.append(json.loads(line))
 
     return chunks 
