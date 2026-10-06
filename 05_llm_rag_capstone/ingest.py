@@ -28,7 +28,46 @@ def load_documents(input_dir):
     suffix.lower()、read_text、relative_to、as_posix、sorted / list.sort。
     """
     # TODO：检查目录 -> 找文本文件 -> 读取 -> 过滤空白全文 -> 按来源排序。
-    raise NotImplementedError("请实现 load_documents：目录 -> 原始文档列表。")
+    documents = []
+
+    input_dir = Path(input_dir)
+
+    if not input_dir.exists():
+        raise FileNotFoundError(
+            f"目录不存在: {input_dir}"
+        )
+
+    if not input_dir.is_dir():
+        raise NotADirectoryError(
+            f"不是目录: {input_dir}"
+        )
+
+    for path in input_dir.rglob("*"):
+        if path.is_file():
+
+            if path.suffix.lower() in {".txt",".md"}:
+
+                source = path.relative_to(input_dir).as_posix()
+
+                text = path.read_text(encoding="utf-8-sig")
+                if not text.strip():
+                    continue
+
+                document = {
+                    "source":source,
+                    "text":text,
+                }
+
+                documents.append(document)
+
+    def get_source(document):
+        return document["source"]
+
+    documents.sort(
+        key=get_source
+    )
+
+    return documents
 
 
 def chunk_document(document, chunk_size=300, chunk_overlap=60):
@@ -57,7 +96,57 @@ def chunk_document(document, chunk_size=300, chunk_overlap=60):
         [0:5] ABCDE， [3:8] DEFGH， [6:11] GHIJK， [9:12] JKL。
     """
     # TODO：验证参数 -> 循环取切片 -> 加上来源/编号/位置 -> 返回片段列表。
-    raise NotImplementedError("请实现 chunk_document：文档 -> 带来源的片段。")
+    if chunk_size <= 0:
+        raise ValueError(
+            "chunk_size为零"
+        )
+    
+    if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+        raise ValueError(
+            "chunk_overlap值小于0或者大于整个chunk_size"
+        )
+
+    chunks = []
+
+    text = document["text"]
+
+    if not text.strip():
+        return []
+
+    document_length = len(document["text"])
+
+    start = 0
+    chunk_index = 0
+    step = chunk_size - chunk_overlap
+
+    
+    while start < document_length:
+        end = min(
+            start + chunk_size,
+            document_length,
+        )
+
+        chunk_text = text[start:end]
+
+        chunk = {
+            "chunk_id": f"{document['source']}::{chunk_index}",
+            "source":document["source"],
+            "chunk_index":chunk_index,
+            "start_char":start,
+            "end_char":end,
+            "text":text[start:end],
+        }
+
+        chunks.append(chunk)
+
+        if end == document_length:
+            break
+
+        chunk_index += 1
+        start += step
+
+    return chunks
+
 
 
 def save_chunks(chunks, output_path):
@@ -71,4 +160,20 @@ def save_chunks(chunks, output_path):
     open(..., "w", encoding="utf-8")、json.dumps(..., ensure_ascii=False)。
     """
     # TODO：准备输出目录 -> 逐条序列化 -> 每条后面加换行 -> 写文件。
-    raise NotImplementedError("请实现 save_chunks：片段列表 -> JSONL 文件。")
+    output_path = Path(output_path)
+
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    with open(output_path, "w", encoding="utf-8") as f:
+
+        for chunk in chunks:
+
+            line = json.dumps(
+                chunk,
+                ensure_ascii=False,
+            )
+
+            f.write(line + "\n")
