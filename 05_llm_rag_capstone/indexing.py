@@ -4,7 +4,7 @@
 转换成可以被 Retriever 使用的向量矩阵 embeddings.npy。
 """
 
-from ast import Raise
+
 import json
 from pathlib import Path
 
@@ -64,7 +64,7 @@ def load_chunks(chunks_path):
         for line in f:
             if not line.strip():
                 continue
-            
+
             chunks.append(json.loads(line))
 
     return chunks 
@@ -130,7 +130,6 @@ def encode_chunks(encoder, chunks):
         )
 
     return embeddings
-
 
 # 将转化完成的embeddings向量存到output_path文件下 
 def save_embeddings(embeddings, output_path):
