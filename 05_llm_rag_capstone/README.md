@@ -285,7 +285,7 @@ http://127.0.0.1:8000/docs
 - LLM-as-a-Judge；
 - Agent；
 - Query Rewrite；
--复杂前端；
+- 复杂前端；
 - 生产级并发、鉴权、监控和缓存。
 
 LoRA 作为前一个独立项目已经学习完成，但没有为了“功能更多”强行接入本项目；之前 toy SFT Adapter 也不能直接视为 RAG 生成质量提升证据。
