@@ -8,9 +8,9 @@
 
 **[进入 NLP 学习笔记总目录 →](notes/README.md)**
 
-按知识重编的复习笔记覆盖神经网络、Embedding、RNN/LSTM/GRU、Attention、Transformer、BERT/GPT、训练与解码，并连接 Python / Hugging Face 与项目代码。
+笔记按知识重编，覆盖神经网络、Embedding、RNN/LSTM/GRU、Attention、Transformer、BERT/GPT、训练与解码，并连接 Python / Hugging Face 与项目代码。
 
-笔记与项目源码分开维护；“理论讲过”不等于“项目已经跑通”，项目状态以各目录 README 和 `PROJECT_ROADMAP.md` 为准。
+笔记与项目源码分开维护；“理论讲过”不等于“项目已经跑通”。项目状态以各目录 README 与 `PROGRESS.md` 为准。
 
 ## 学习原则
 
@@ -26,7 +26,18 @@
 02 BERT 中文文本分类                    ✅ 完成
 03 Semantic Search / RAG               ✅ 完成
 04 LoRA / PEFT Fine-tuning             ✅ 完成
-05 LLM + RAG Capstone                  ← 下一主线
+05 LLM + RAG Capstone                  ✅ 完成
+```
+
+当前进入：**系统复习与能力巩固**。
+
+重点不是继续堆新功能，而是能够不依赖提示重新解释和复现：
+
+```text
+BERT / Transformer
+→ Semantic Search / RAG
+→ LoRA / SFT
+→ LLM + RAG Capstone
 ```
 
 ## Repository Structure
@@ -38,6 +49,7 @@ NLP-Learning/
 ├── PROJECT_ROADMAP.md
 ├── requirements.txt
 ├── notes/
+├── review/
 ├── 01_huggingface_basics/
 ├── 02_bert_text_classification/
 ├── 03_semantic_search_rag/
@@ -45,4 +57,4 @@ NLP-Learning/
 └── 05_llm_rag_capstone/
 ```
 
-复习已有项目时先读对应目录的 README；继续主线时先读 `PROJECT_ROADMAP.md`。
+复习已有项目时先读对应目录 README，再沿核心入口和数据流往下走。
