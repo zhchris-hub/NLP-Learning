@@ -91,6 +91,18 @@ def ask(request: AskRequest):
     # TODO 4：
     # return result
 
-    raise NotImplementedError(
-        "TODO：完成 POST /ask。"
+    if not request.question.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="question不能为空"
+        )
+
+    pipeline = get_pipeline()
+
+    result = pipeline.answer(
+        request.question,
+        retrieve_top_k=request.retrieve_top_k,
+        final_top_k=request.final_top_k,
     )
+
+    return result
