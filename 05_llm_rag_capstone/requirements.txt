@@ -3,4 +3,5 @@ transformers
 sentence-transformers
 numpy
 fastapi
+pydantic
 uvicorn
