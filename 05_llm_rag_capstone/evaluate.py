@@ -10,6 +10,7 @@
 
 import json
 from pathlib import Path
+from unittest import result
 
 
 def load_eval_cases(path):
@@ -114,9 +115,61 @@ def evaluate_retrieval(
     #
     # return report
 
-    raise NotImplementedError(
-        "TODO：完成 Retrieval Hit@K 评估。"
-    )
+    if top_k <= 0:
+        raise ValueError(
+            f"top_k不能小于或等于0"
+        )
+    
+    details = []
+    hits = 0
+
+    for case in cases: 
+        query = case["query"]
+        expected_sources = case["expected_sources"]
+
+        results = pipeline.retrieve(
+            query,
+            top_k=top_k,
+        )
+
+        retrieved_sources = [result["source"] for result in results]
+
+        hit = False
+
+        for retrieved_source in retrieved_sources:
+            
+            if retrieved_source in expected_sources:
+                 hit = True
+                 break
+            
+        if hit:
+            hits += 1
+        
+        detail = {
+            "query":query,
+            "expected_sources":expected_sources,
+            "retrieved_sources":retrieved_sources,
+            "hit":hit,
+        }
+
+        details.append(detail)
+
+    total = len(cases)
+
+    if total == 0:
+        hit_rate = 0
+    else:
+        hit_rate = hits / len(cases) 
+
+    report = {
+        "total":total,
+        "hits":hits,
+        "hit_rate":hit_rate,
+        "details":details
+    }
+
+    return report
+
 
 
 def evaluate_answers(
@@ -125,70 +178,140 @@ def evaluate_answers(
     retrieve_top_k=5,
     final_top_k=3,
 ):
-    """做一个透明的最小答案评估。
+    """做一个透明的最小答案评估。"""
 
-    case 额外包含：
-        answer_keywords: list[str]
-        should_answer: bool
+    if retrieve_top_k <= 0:
+        raise ValueError(
+            "retrieve_top_k 必须大于 0"
+        )
 
-    当前自动规则：
-    1. result["sources"] 至少命中一个 expected_source；
-    2. answer_keywords 中的每个关键词都出现在 answer 中。
+    if final_top_k <= 0:
+        raise ValueError(
+            "final_top_k 必须大于 0"
+        )
 
-    对不可回答问题，测试数据会把“资料不足”
-    放进 answer_keywords。
+    details = []
+    passed = 0
 
-    返回：
-        {
-            "total": ...,
-            "passed": ...,
-            "pass_rate": ...,
-            "details": [...]
+    for case in cases:
+
+        query = case["query"]
+
+        expected_sources = case[
+            "expected_sources"
+        ]
+
+        answer_keywords = case[
+            "answer_keywords"
+        ]
+
+        should_answer = case[
+            "should_answer"
+        ]
+
+        # -------------------------
+        # 1. 跑完整 RAG
+        # -------------------------
+
+        result = pipeline.answer(
+            query,
+            retrieve_top_k=retrieve_top_k,
+            final_top_k=final_top_k,
+        )
+
+        # pipeline.answer() 返回：
+        #
+        # {
+        #     "query": ...,
+        #     "answer": ...,
+        #     "sources": [...]
+        # }
+
+        answer = result["answer"]
+
+        sources = result["sources"]
+
+        # -------------------------
+        # 2. 提取最终证据来源
+        # -------------------------
+
+        returned_sources = []
+
+        for source in sources:
+            returned_sources.append(
+                source["source"]
+            )
+
+        # -------------------------
+        # 3. 检查来源是否正确
+        # -------------------------
+
+        source_hit = False
+
+        for source in returned_sources:
+
+            if source in expected_sources:
+                source_hit = True
+                break
+
+        # -------------------------
+        # 4. 检查答案关键词
+        # -------------------------
+
+        keyword_pass = True
+
+        for keyword in answer_keywords:
+
+            if keyword not in answer:
+                keyword_pass = False
+                break
+
+        # -------------------------
+        # 5. 判断这一道题整体是否通过
+        # -------------------------
+
+        passed_case = (
+            source_hit
+            and keyword_pass
+        )
+
+        if passed_case:
+            passed += 1
+
+        # -------------------------
+        # 6. 保存这一题的详细信息
+        # -------------------------
+
+        detail = {
+            "query": query,
+            "answer": answer,
+            "should_answer": should_answer,
+            "expected_sources": expected_sources,
+            "returned_sources": returned_sources,
+            "answer_keywords": answer_keywords,
+            "source_hit": source_hit,
+            "keyword_pass": keyword_pass,
+            "passed": passed_case,
         }
 
-    details 应保留失败原因，方便人工 Error Analysis。
-    """
+        details.append(detail)
 
-    # TODO 7：
-    # 检查 retrieve_top_k / final_top_k > 0。
-    #
-    # TODO 8：
-    # 遍历 cases：
-    #   result = pipeline.answer(...)
-    #
-    #   answer = result["answer"]
-    #   returned_sources =
-    #       [item["source"] for item in result["sources"]]
-    #
-    # TODO 9：
-    # source_hit：
-    # returned_sources 是否命中 expected_sources。
-    #
-    # TODO 10：
-    # keyword_pass：
-    # answer_keywords 中的所有关键词
-    # 是否都出现在 answer 中。
-    #
-    # TODO 11：
-    # passed_case = source_hit and keyword_pass
-    #
-    # details 中保留：
-    # query
-    # answer
-    # should_answer
-    # expected_sources
-    # returned_sources
-    # answer_keywords
-    # source_hit
-    # keyword_pass
-    # passed
-    #
-    # TODO 12：
-    # 统计 total / passed / pass_rate，
-    # 空 cases 时 pass_rate = 0.0。
-    #
-    # return report
+    # -------------------------
+    # 7. 总体指标
+    # -------------------------
 
-    raise NotImplementedError(
-        "TODO：完成最小答案评估与错误案例记录。"
-    )
+    total = len(cases)
+
+    if total == 0:
+        pass_rate = 0.0
+    else:
+        pass_rate = passed / total
+
+    report = {
+        "total": total,
+        "passed": passed,
+        "pass_rate": pass_rate,
+        "details": details,
+    }
+
+    return report
