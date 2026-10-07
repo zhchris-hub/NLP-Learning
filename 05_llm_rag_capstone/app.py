@@ -1,11 +1,11 @@
-"""Capstone 最终阶段：FastAPI 服务入口。
+"""FastAPI 服务入口。
 
-保持接口很小：
+接口：
     GET  /health
     POST /ask
 
 真实模型采用 lazy loading：
-只有第一次调用 /ask 时才构建 RAGPipeline。
+只有第一次调用 /ask 时才构建并缓存 RAGPipeline。
 """
 
 from fastapi import (
@@ -26,15 +26,14 @@ from runtime import build_pipeline
 
 app = FastAPI(
     title="LLM + RAG Capstone",
-    version="0.1.0",
+    version="1.0.0",
 )
-
 
 _pipeline = None
 
 
 def get_pipeline():
-    """第一次需要时加载真实模型，之后复用同一个 Pipeline。"""
+    """第一次请求时加载真实模型，之后复用同一个 Pipeline。"""
 
     global _pipeline
 
@@ -47,6 +46,8 @@ def get_pipeline():
 
 
 class AskRequest(BaseModel):
+    """POST /ask 的请求体。"""
+
     question: str
 
     retrieve_top_k: int = Field(
@@ -62,6 +63,8 @@ class AskRequest(BaseModel):
 
 @app.get("/health")
 def health():
+    """轻量健康检查，不触发模型加载。"""
+
     return {
         "status": "ok"
     }
@@ -69,40 +72,22 @@ def health():
 
 @app.post("/ask")
 def ask(request: AskRequest):
-    """调用 RAGPipeline.answer() 并直接返回结构化结果。"""
-
-    # TODO 1：
-    # 如果 request.question.strip() 为空：
-    #     raise HTTPException(
-    #         status_code=400,
-    #         detail="question不能为空",
-    #     )
-    #
-    # TODO 2：
-    # pipeline = get_pipeline()
-    #
-    # TODO 3：
-    # result = pipeline.answer(
-    #     request.question,
-    #     retrieve_top_k=request.retrieve_top_k,
-    #     final_top_k=request.final_top_k,
-    # )
-    #
-    # TODO 4：
-    # return result
+    """把 HTTP 请求转换成 RAGPipeline.answer() 调用。"""
 
     if not request.question.strip():
         raise HTTPException(
             status_code=400,
-            detail="question不能为空"
+            detail="question 不能为空。",
         )
 
     pipeline = get_pipeline()
 
-    result = pipeline.answer(
+    return pipeline.answer(
         request.question,
-        retrieve_top_k=request.retrieve_top_k,
-        final_top_k=request.final_top_k,
+        retrieve_top_k=(
+            request.retrieve_top_k
+        ),
+        final_top_k=(
+            request.final_top_k
+        ),
     )
-
-    return result
