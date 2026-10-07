@@ -1,4 +1,4 @@
-"""Capstone Pipeline 当前阶段检查：Constructor + Retriever。
+"""Retriever focused check。
 
 不下载真实模型；使用固定向量验证：
 - chunks[i] <-> embeddings[i] 对齐
@@ -6,7 +6,7 @@
 - Cosine Top-K
 - index / chunk / score 是否正确绑定
 
-后续实现 rerank / generate / answer 时，本文件会继续扩展。
+完整在线链路由 check_pipeline_full.py 验收。
 """
 
 import numpy as np
